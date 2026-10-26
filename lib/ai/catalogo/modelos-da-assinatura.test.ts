@@ -1,32 +1,15 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 /**
- * A LISTAGEM DE MODELOS DA ASSINATURA FALA COM O BACKEND DO CODEX (#2602).
- *
- * MEDIDO na issue com o token do Sign in with ChatGPT: `GET
- * https://api.openai.com/v1/models` → 403 "Missing scopes: api.model.read";
- * `GET https://chatgpt.com/backend-api/codex/models` → 200 com 10 modelos no
- * formato `{ models: [{ slug, visibility: "list" }] }`. Com o destino antigo a
- * listagem caía no 403, `models_available` ficava `null` para sempre e todo
- * "Publicar" respondia `model_not_found` (a `fn_publish_ai_agent_version`
- * 0592 confere o modelo nessa lista).
- *
- * O QUE ESTE ARQUIVO PROVA (sem token real — a ponta com conta ChatGPT não foi
- * medida, ver o "O que NÃO medi" do PR):
- *   (a) a chamada SAI para o endpoint do Codex e a resposta 200 no formato da
- *       issue grava a lista no espelho `models_available`;
- *   (b) o 403 medido da API pública NÃO silencia: vira
- *       `FalhaAoListarModelosDaAssinatura` (motivo `http_403`) e o espelho
- *       não é tocado;
- *   (c) um 200 em formato que não conhecemos não grava lixo — e também não
- *       engole o problema em `[]`.
- *
- * Sabotagem que confirma: apontar `OPENAI_CODEX_MODELS_ENDPOINT` de volta para
- * `https://api.openai.com/v1/models` deixa o caso (a) vermelho.
+ * O catálogo SIWC usa GET /v1/models, filtra visibility=list e exibe
+ * display_name/slug. Falhas são explícitas e preservam models_available.
+ * Estes testes não usam conta real nem consomem créditos.
  */
 
 const update = vi.hoisted(() => vi.fn());
-const semConta = vi.hoisted(() => vi.fn((): { access_token: string } | null => ({ access_token: "at" })));
+const semConta = vi.hoisted(() =>
+  vi.fn((): { access_token: string } | null => ({ access_token: "at" })),
+);
 
 vi.mock("@/lib/ai/credenciais/login-codex", () => ({
   lerLoginCodexRenovandoSeProxima: vi.fn(async () => semConta()),
@@ -54,8 +37,7 @@ import {
   listarModelosDaAssinaturaOuVazio,
 } from "./modelos-da-assinatura";
 
-/** O destino medido na issue: o backend do Codex, não a API pública. */
-const ENDPOINT_DO_CODEX = "https://chatgpt.com/backend-api/codex/models";
+const ENDPOINT_SIWC = "https://api.openai.com/v1/models";
 
 function stubDeFetch(resposta: () => Promise<Response>) {
   const chamada = vi.fn(resposta);
@@ -78,10 +60,10 @@ afterEach(() => {
 });
 
 describe("listarModelosDaAssinatura", () => {
-  it("(a) fala com o backend do Codex e regrava o espelho com a lista", async () => {
+  it("fala com o catálogo SIWC público e regrava o espelho com slugs listáveis", async () => {
     const chamada = respondeCom({
       models: [
-        { slug: "gpt-a", visibility: "list" },
+        { slug: "gpt-a", display_name: "GPT A", visibility: "list" },
         { slug: "gpt-oculto", visibility: "hide" },
       ],
     });
@@ -90,15 +72,14 @@ describe("listarModelosDaAssinatura", () => {
 
     expect(chamada).toHaveBeenCalledTimes(1);
     const [url, init] = chamada.mock.calls[0] as unknown as [string, RequestInit];
-    expect(url, "a listagem foi para o endpoint errado (#2602)").toBe(ENDPOINT_DO_CODEX);
+    expect(url).toBe(ENDPOINT_SIWC);
     expect(new Headers(init.headers).get("Authorization")).toBe("Bearer at");
     expect(modelos?.map((m) => m.model_id)).toEqual(["gpt-a"]);
+    expect(modelos?.[0]?.display_name).toBe("GPT A");
     expect(update).toHaveBeenCalledWith({ models_available: ["gpt-a"] });
   });
 
-  it("(b) o 403 medido da API pública não silencia: erro visível, espelho intacto", async () => {
-    // O corpo EXATO medido na issue, vindo do endpoint ERRADO: é o estado que
-    // o operador vivia em silêncio enquanto `models_available` ficava null.
+  it("403 de autorização não silencia: erro visível e espelho intacto", async () => {
     respondeCom(
       {
         message:
@@ -120,7 +101,7 @@ describe("listarModelosDaAssinatura", () => {
     expect(update, "uma falha não pode tocar no espelho").not.toHaveBeenCalled();
   });
 
-  it("(c) 200 em formato desconhecido não grava lixo — e não engole o problema", async () => {
+  it("200 em formato desconhecido não grava lixo — e não engole o problema", async () => {
     respondeCom({ data: [{ id: "gpt-x" }] });
 
     const falha = await listarModelosDaAssinatura("org-1").then(
@@ -129,11 +110,13 @@ describe("listarModelosDaAssinatura", () => {
     );
 
     expect(falha).toBeInstanceOf(FalhaAoListarModelosDaAssinatura);
-    expect((falha as FalhaAoListarModelosDaAssinatura).motivo).toBe("formato_de_resposta_desconhecido");
+    expect((falha as FalhaAoListarModelosDaAssinatura).motivo).toBe(
+      "formato_de_resposta_desconhecido",
+    );
     expect(update).not.toHaveBeenCalled();
   });
 
-  it("queda de rede também é erro visível, não um null que a rota lê como \"sem conta\"", async () => {
+  it('queda de rede também é erro visível, não um null que a rota lê como "sem conta"', async () => {
     stubDeFetch(async () => {
       throw new TypeError("fetch failed");
     });
@@ -144,7 +127,9 @@ describe("listarModelosDaAssinatura", () => {
     );
 
     expect(falha).toBeInstanceOf(FalhaAoListarModelosDaAssinatura);
-    expect((falha as FalhaAoListarModelosDaAssinatura).motivo).toBe("sem_resposta_do_backend_do_codex");
+    expect((falha as FalhaAoListarModelosDaAssinatura).motivo).toBe(
+      "sem_resposta_da_api_de_modelos",
+    );
     expect(update).not.toHaveBeenCalled();
   });
 
@@ -156,20 +141,10 @@ describe("listarModelosDaAssinatura", () => {
     expect(chamada).not.toHaveBeenCalled();
     expect(update).not.toHaveBeenCalled();
   });
-
-  it("CODEX_CLIENT_VERSION declarado viaja como client_version (o parâmetro do Codex CLI)", async () => {
-    vi.stubEnv("CODEX_CLIENT_VERSION", "0.160.1");
-    const chamada = respondeCom({ models: [{ slug: "gpt-a", visibility: "list" }] });
-
-    await listarModelosDaAssinatura("org-1");
-
-    const [url] = chamada.mock.calls[0] as unknown as [string];
-    expect(url).toBe(`${ENDPOINT_DO_CODEX}?client_version=0.160.1`);
-  });
 });
 
 describe("listarModelosDaAssinaturaOuVazio", () => {
-  it("falha do backend vira lista vazia com o motivo no log — a rota não cai", async () => {
+  it("falha da API vira lista vazia com o motivo no log — a rota não cai", async () => {
     respondeCom({ message: "denied" }, 403);
     const aviso = vi.spyOn(console, "warn").mockImplementation(() => {});
 

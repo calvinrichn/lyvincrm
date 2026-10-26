@@ -3,6 +3,7 @@ import { NextRequest } from "next/server";
 
 import { requireRole } from "@/lib/auth/require-role";
 import { fail } from "@/lib/api/wrappers";
+import type * as CatalogoModelosDaAssinatura from "@/lib/ai/catalogo/modelos-da-assinatura";
 import {
   FalhaAoListarModelosDaAssinatura,
   listarModelosDaAssinatura,
@@ -32,7 +33,7 @@ vi.mock("@/lib/auth/require-role", () => ({ requireRole: vi.fn() }));
 // O módulo real continua importável (a rota usa `FalhaAoListarModelosDaAssinatura`
 // para repassar o motivo da falha ao operador, #2602); só a listagem é dublê.
 vi.mock("@/lib/ai/catalogo/modelos-da-assinatura", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("@/lib/ai/catalogo/modelos-da-assinatura")>()),
+  ...(await importOriginal<typeof CatalogoModelosDaAssinatura>()),
   listarModelosDaAssinatura: vi.fn(),
 }));
 vi.mock("@/lib/supabase/server", () => ({ createClient: vi.fn() }));
@@ -123,9 +124,7 @@ function papelInsuficiente() {
 
 function listar(provider = "openai") {
   const req = new NextRequest(`http://localhost/api/v1/ai/providers/${provider}/models`);
-  return import("./route").then(({ GET }) =>
-    GET(req, { params: Promise.resolve({ provider }) }),
-  );
+  return import("./route").then(({ GET }) => GET(req, { params: Promise.resolve({ provider }) }));
 }
 
 describe("GET /api/v1/ai/providers/:provider/models — o que o agente pode escolher", () => {
@@ -250,7 +249,7 @@ describe("GET /api/v1/ai/providers/:provider/models — a falha da listagem apar
     );
   });
 
-  it("listagem que falha (403 do endpoint errado) é 502 com o motivo, não \"conecte a assinatura\"", async () => {
+  it('403 por falta de acesso ao catálogo explica como reconectar, sem dizer "conecte a assinatura"', async () => {
     vi.mocked(listarModelosDaAssinatura).mockRejectedValue(
       new FalhaAoListarModelosDaAssinatura("http_403", { status: 403 }),
     );
@@ -266,9 +265,10 @@ describe("GET /api/v1/ai/providers/:provider/models — a falha da listagem apar
     // O seletor de modelo lê o motivo daqui, não da frase.
     expect(corpo.error.details?.motivo).toBe("http_403");
     expect(corpo.error.message).not.toContain("Conecte a assinatura");
+    expect(corpo.error.message).toContain("não autorizou a listagem de modelos");
   });
 
-  it("sem conta conectada continua sendo 409 \"Conecte a assinatura\" — o null não mudou de significado", async () => {
+  it('sem conta conectada continua sendo 409 "Conecte a assinatura" — o null não mudou de significado', async () => {
     vi.mocked(listarModelosDaAssinatura).mockResolvedValue(null);
 
     const res = await listar("openai-assinatura");

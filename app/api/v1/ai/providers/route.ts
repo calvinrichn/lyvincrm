@@ -34,7 +34,11 @@ import {
   type LinhaDeBinding,
 } from "@/lib/ai/pontos/resolver";
 import { PAPEIS, PONTOS_DE_IA, PONTO_POR_ID } from "@/lib/ai/pontos/registro";
-import { PROVEDORES, ehProvedorSuportado, PROVEDOR_POR_ASSINATURA } from "@/lib/ai/pontos/provedores";
+import {
+  PROVEDORES,
+  ehProvedorSuportado,
+  PROVEDOR_POR_ASSINATURA,
+} from "@/lib/ai/pontos/provedores";
 import { listarModelosDaAssinaturaOuVazio } from "@/lib/ai/catalogo/modelos-da-assinatura";
 import { validarBinding } from "@/lib/ai/pontos/validar-binding";
 import { lerAmbiente } from "@/lib/instalacao/ambiente";
@@ -113,15 +117,21 @@ export async function GET(): Promise<Response> {
     ((bindingsRes.data ?? []) as LinhaDeBinding[]).map((b) => [b.purpose, b]),
   );
 
-  const llm = ((orgRes.data?.settings as { llm?: Record<string, unknown> } | null)?.llm ??
-    {}) as { provider?: string; default_model?: string | null; enabled_models?: unknown };
+  const llm = ((orgRes.data?.settings as { llm?: Record<string, unknown> } | null)?.llm ?? {}) as {
+    provider?: string;
+    default_model?: string | null;
+    enabled_models?: unknown;
+  };
   const padraoDaOrganizacao = {
     provider: typeof llm.provider === "string" ? llm.provider : "anthropic",
     defaultModel: typeof llm.default_model === "string" ? llm.default_model : null,
   };
 
-  const versao = (agenteRes.data as { versao?: { provider: string; model: string; credential_id: string | null } } | null)
-    ?.versao;
+  const versao = (
+    agenteRes.data as {
+      versao?: { provider: string; model: string; credential_id: string | null };
+    } | null
+  )?.versao;
   const agentePublicado = versao
     ? { provider: versao.provider, credentialId: versao.credential_id, model: versao.model }
     : null;
@@ -141,7 +151,7 @@ export async function GET(): Promise<Response> {
   const temAssinatura = (credsRes.data ?? []).some(
     (credential) => credential.provider === PROVEDOR_POR_ASSINATURA,
   );
-  // A listagem da assinatura só ALIMENTA esta tela: se o backend do Codex
+  // A listagem da assinatura só ALIMENTA esta tela: se a API de modelos
   // falhar, a tela de Credenciais continua abrindo (com a lista vazia e o
   // motivo no log) — o editor do agente é quem recebe o erro de cara (#2602).
   const modelosDaAssinatura = temAssinatura
@@ -283,7 +293,9 @@ export async function GET(): Promise<Response> {
         // catálogo; o resolvedor puro não consulta banco.
         ...(capacidade && ponto.exige.tools === true && !capacidade.supports_tools
           ? [
-              t(`O modelo em uso não sabe usar as ferramentas do CRM — o agente conversa, mas não registra nada no funil.`),
+              t(
+                `O modelo em uso não sabe usar as ferramentas do CRM — o agente conversa, mas não registra nada no funil.`,
+              ),
             ]
           : []),
       ],
@@ -324,13 +336,10 @@ const corpoDoPut = z.object({
   // API é pública) gravava `provider: "foobar"`, a rota respondia 200, e todo
   // uso daquele ponto morria em produção com provedor desconhecido. Metade da
   // defesa transferida e nunca instalada.
-  provider: z
-    .string()
-    .min(1)
-    .refine(ehProvedorSuportado, {
-      message:
-        "provedor não suportado por esta instalação — escolha um da lista em Agente de IA → Provedores",
-    }),
+  provider: z.string().min(1).refine(ehProvedorSuportado, {
+    message:
+      "provedor não suportado por esta instalação — escolha um da lista em Agente de IA → Provedores",
+  }),
   model_id: z.string().min(1),
   credential_id: z.string().uuid().nullable().optional(),
   base_url: z.string().url().nullable().optional(),
@@ -355,7 +364,8 @@ export async function PUT(req: NextRequest): Promise<Response> {
   if (desligado) return desligado;
 
   const ponto = PONTO_POR_ID.get(corpo.purpose);
-  if (!ponto) return fail("ponto_desconhecido", `"${corpo.purpose}" não é um ponto do sistema`, 404);
+  if (!ponto)
+    return fail("ponto_desconhecido", `"${corpo.purpose}" não é um ponto do sistema`, 404);
 
   const db = await createClient();
 
@@ -461,15 +471,11 @@ export async function PUT(req: NextRequest): Promise<Response> {
   return ok({ binding: gravado, avisos: validacao.avisos });
 }
 
-
 const corpoDoPatch = z.object({
-  provider: z
-    .string()
-    .min(1)
-    .refine(ehProvedorSuportado, {
-      message:
-        "provedor não suportado por esta instalação — escolha um da lista em Agente de IA → Provedores",
-    }),
+  provider: z.string().min(1).refine(ehProvedorSuportado, {
+    message:
+      "provedor não suportado por esta instalação — escolha um da lista em Agente de IA → Provedores",
+  }),
   default_model: z.string().min(1),
 });
 

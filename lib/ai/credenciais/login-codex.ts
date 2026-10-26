@@ -109,7 +109,8 @@ export async function guardarLoginCodex(p: {
     : await guardarCredencialDoLogin(comum);
 
   if (r.ok) return { ok: true, id: r.id };
-  if (r.motivo === "cifragem" || r.motivo === "label_em_uso") return { ok: false, motivo: r.motivo };
+  if (r.motivo === "cifragem" || r.motivo === "label_em_uso")
+    return { ok: false, motivo: r.motivo };
   return { ok: false, motivo: "banco" };
 }
 
@@ -145,7 +146,8 @@ export async function lerLoginCodex(p: {
       typeof json.client_id !== "string" ||
       !Array.isArray(json.scopes) ||
       !json.scopes.includes("chatgpt.tokens.use.direct")
-    ) return null;
+    )
+      return null;
     return {
       access_token: json.access_token,
       refresh_token: json.refresh_token,
@@ -154,7 +156,9 @@ export async function lerLoginCodex(p: {
       ...(typeof json.subject === "string" ? { subject: json.subject } : {}),
       ...(typeof json.email === "string" ? { email: json.email } : {}),
       scopes: json.scopes,
-      ...(typeof json.ext_agent_host_id === "string" ? { ext_agent_host_id: json.ext_agent_host_id } : {}),
+      ...(typeof json.ext_agent_host_id === "string"
+        ? { ext_agent_host_id: json.ext_agent_host_id }
+        : {}),
       ...(typeof json.token_type === "string" ? { token_type: json.token_type } : {}),
       expires_at: typeof json.expires_at === "number" ? json.expires_at : null,
     };
@@ -168,10 +172,7 @@ export async function lerLoginCodex(p: {
  * desligar é a decisão de quem administra a instalação, e a conta continua
  * sendo da empresa.
  */
-export async function desconectarLoginCodex(p: {
-  admin: Admin;
-  orgId: string;
-}): Promise<boolean> {
+export async function desconectarLoginCodex(p: { admin: Admin; orgId: string }): Promise<boolean> {
   const { error } = await p.admin
     .from("ai_provider_credentials")
     .delete()
@@ -210,7 +211,8 @@ export async function renovarComTravaDeBanco(p: {
   userId: string | null;
   renovar: (tokensAtuais: TokensDoCodex) => Promise<TokensDoCodex>;
 }): Promise<ResultadoDaRenovacao> {
-  if (!(await moduloLigado(p.admin, "login_codex"))) return { ok: false, motivo: "modulo_desligado" };
+  if (!(await moduloLigado(p.admin, "login_codex")))
+    return { ok: false, motivo: "modulo_desligado" };
 
   const { data: atual } = await p.admin
     .from("ai_provider_credentials")
@@ -254,15 +256,25 @@ export async function renovarComTravaDeBanco(p: {
       ...(typeof json.subject === "string" ? { subject: json.subject } : {}),
       ...(typeof json.email === "string" ? { email: json.email } : {}),
       ...(Array.isArray(json.scopes) ? { scopes: json.scopes } : {}),
-      ...(typeof json.ext_agent_host_id === "string" ? { ext_agent_host_id: json.ext_agent_host_id } : {}),
+      ...(typeof json.ext_agent_host_id === "string"
+        ? { ext_agent_host_id: json.ext_agent_host_id }
+        : {}),
       ...(typeof json.token_type === "string" ? { token_type: json.token_type } : {}),
       expires_at: typeof json.expires_at === "number" ? json.expires_at : null,
     });
     renovados = {
       ...renovados,
       client_id: renovados.client_id ?? json.client_id,
-      ...(renovados.id_token ? {} : typeof json.id_token === "string" ? { id_token: json.id_token } : {}),
-      ...(renovados.subject ? {} : typeof json.subject === "string" ? { subject: json.subject } : {}),
+      ...(renovados.id_token
+        ? {}
+        : typeof json.id_token === "string"
+          ? { id_token: json.id_token }
+          : {}),
+      ...(renovados.subject
+        ? {}
+        : typeof json.subject === "string"
+          ? { subject: json.subject }
+          : {}),
       ...(renovados.email ? {} : typeof json.email === "string" ? { email: json.email } : {}),
       scopes: renovados.scopes ?? (Array.isArray(json.scopes) ? json.scopes : []),
       ...(renovados.ext_agent_host_id
@@ -270,7 +282,8 @@ export async function renovarComTravaDeBanco(p: {
         : typeof json.ext_agent_host_id === "string"
           ? { ext_agent_host_id: json.ext_agent_host_id }
           : {}),
-      token_type: renovados.token_type ?? (typeof json.token_type === "string" ? json.token_type : "Bearer"),
+      token_type:
+        renovados.token_type ?? (typeof json.token_type === "string" ? json.token_type : "Bearer"),
     };
   } catch {
     // A renovação falhou: devolve o relógio de aprovação ao valor lido, para
@@ -310,10 +323,9 @@ export async function renovarComTravaDeBanco(p: {
  *     `null` de propósito, e não um usuário qualquer — quem nunca pediu nada não
  *     pode aparecer como quem pediu. O caminho MANUAL (botão "revalidar" em
  *     `revalidate/route.ts`) continua levando o `userId` de quem clicou.
- *  2. **Falha de renovação não derruba a leitura.** O token atual ainda pode
- *     valer; se estiver vencido, a chamada cai na reserva pela política que já
- *     existe (`decidirQuedaDoProvedor`). Derrubar o turno aqui seria trocar um
- *     problema de manutenção por um cliente sem resposta.
+ *  2. **Falha de renovação preserva o token atual para a tentativa.** Ele pode
+ *     continuar válido. Se não estiver, a inferência reporta a falha desta
+ *     conta; nenhum método de cobrança é escolhido no lugar dela.
  *
  * A trava contra renovação simultânea é a DO BANCO (`renovarComTravaDeBanco`),
  * por uma razão de topologia: `app`, `worker` e `scheduler` são contêineres
@@ -345,7 +357,10 @@ export async function lerLoginCodexRenovandoSeProxima(p: {
           userId: null,
           renovar: (atuais) => {
             if (!atuais.client_id) throw new Error("credencial_siwc_sem_client_id");
-            return renovarPorRefreshToken({ refreshToken: atuais.refresh_token, clientId: atuais.client_id });
+            return renovarPorRefreshToken({
+              refreshToken: atuais.refresh_token,
+              clientId: atuais.client_id,
+            });
           },
         });
         if (!r.ok) throw new Error(`renovacao_automática_recusada: ${r.motivo}`);
@@ -355,8 +370,8 @@ export async function lerLoginCodexRenovandoSeProxima(p: {
     });
   } catch {
     // Renovação recusada, em curso noutro processo ou módulo desligado no meio
-    // do caminho. O token que já temos segue em uso; a queda, se for o caso,
-    // acontece na política da reserva e não aqui.
+    // do caminho. O token atual segue para a tentativa; se já venceu, a falha
+    // fica visível e a pessoa reconecta a conta.
   }
   return renovados ?? tokens;
 }

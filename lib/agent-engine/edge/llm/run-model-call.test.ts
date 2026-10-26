@@ -59,7 +59,12 @@ const FITA_DO_STREAM: ModelMessage[] = [
     role: "assistant",
     content: [
       { type: "text", text: "Vou consultar o horário." },
-      { type: "tool-call", toolCallId: "call-1", toolName: "consultar_horario", input: { data: "2026-10-09" } },
+      {
+        type: "tool-call",
+        toolCallId: "call-1",
+        toolName: "consultar_horario",
+        input: { data: "2026-10-09" },
+      },
     ],
   },
   {
@@ -138,7 +143,12 @@ function streamDuble() {
     steps: Promise.resolve([]),
     responseMessages: Promise.resolve(FITA_DO_STREAM),
     toolCalls: Promise.resolve([
-      { type: "tool-call", toolCallId: "call-9", toolName: "propor_mudancas", input: { campo: "valor" } },
+      {
+        type: "tool-call",
+        toolCallId: "call-9",
+        toolName: "propor_mudancas",
+        input: { campo: "valor" },
+      },
     ]),
   } as never);
 }
@@ -148,8 +158,16 @@ async function rodarPelaAssinatura() {
   const { pool, inserts } = poolDaAssinatura();
   const resultado = await runModelCall(
     pool,
-    { anthropicApiKey: "chave-ant-de-teste", openaiApiKey: "chave-openai-de-teste", cacheTtl: "1h" },
-    { tenantId: ORG, purpose: "agent_preview", messages: [{ role: "user", content: "que horas abrem?" }] },
+    {
+      anthropicApiKey: "chave-ant-de-teste",
+      openaiApiKey: "chave-openai-de-teste",
+      cacheTtl: "1h",
+    },
+    {
+      tenantId: ORG,
+      purpose: "agent_preview",
+      messages: [{ role: "user", content: "que horas abrem?" }],
+    },
     { registry },
   );
   return { resultado, inserts };
@@ -160,12 +178,10 @@ describe("o ramo da assinatura (#2657): o modelo responde E o turno fecha", () =
     const { resultado, inserts } = await rodarPelaAssinatura();
 
     // A identidade do caminho: este caso só prova alguma coisa se o stream for
-    // o que respondeu (sem ele a reserva `openai` assumiria e o campo existiria
-    // por acaso).
+    // que respondeu; não existe troca para outro método de autenticação.
     expect(vi.mocked(streamText)).toHaveBeenCalledTimes(1);
     expect(vi.mocked(generateText)).not.toHaveBeenCalled();
-    // A credencial veio do LOGIN por assinatura — sem ele o resolvedor cai na
-    // reserva `openai` e o campo existiria por acaso, pelo generateText de lá.
+    // A credencial veio do LOGIN por assinatura, e o stream foi consumido pelo seam.
     expect(vi.mocked(lerLoginCodexRenovandoSeProxima)).toHaveBeenCalledTimes(1);
     expect(vi.mocked(createAdminClient)).toHaveBeenCalledTimes(1);
     expect(inserts, "a chamada nem gravou llm_calls — não foi pela assinatura").toHaveLength(1);

@@ -63,9 +63,21 @@ export async function GET(
       // O MOTIVO da falha viaja na mensagem; o espelho não foi tocado.
       const motivo =
         erro instanceof FalhaAoListarModelosDaAssinatura ? erro.motivo : "erro_inesperado";
+      const instrucao =
+        motivo === "http_401"
+          ? "A sessão da OpenAI expirou; reconecte a conta em IA › Credenciais."
+          : motivo === "http_403"
+            ? "Esta conta não autorizou a listagem de modelos; reconecte e confirme o acesso ao plano."
+            : motivo === "http_429"
+              ? "A conta atingiu um limite temporário; aguarde antes de tentar novamente."
+              : motivo.startsWith("http_5")
+                ? "A API da OpenAI está indisponível; tente novamente mais tarde."
+                : motivo === "sem_resposta_da_api_de_modelos"
+                  ? "Não foi possível alcançar a API da OpenAI; verifique a conexão do servidor e tente novamente."
+                  : "A API da OpenAI devolveu uma resposta inesperada; tente novamente ou reconecte a conta.";
       return fail(
         "internal_error",
-        `Não consegui listar os modelos da assinatura do ChatGPT (${motivo}). A conta continua conectada; tente de novo ou reconecte-a em IA › Credenciais.`,
+        `Não consegui listar os modelos da assinatura do ChatGPT (${motivo}). ${instrucao}`,
         502,
         // O motivo também viaja estruturado: o seletor de modelo do editor o
         // mostra ao lado do texto traduzido, sem recortar esta frase em pt-BR.
@@ -73,7 +85,12 @@ export async function GET(
       );
     }
     if (!models) {
-      return fail("credential_invalid", "Conecte a assinatura do ChatGPT para listar os modelos.", 409, { requestId });
+      return fail(
+        "credential_invalid",
+        "Conecte a assinatura do ChatGPT para listar os modelos.",
+        409,
+        { requestId },
+      );
     }
     return ok({ models }, { requestId });
   }
