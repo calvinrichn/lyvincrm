@@ -35,9 +35,9 @@ describe("cacheDaCauda", () => {
 
   it("a chamada do motor usa a regra", () => {
     const fonte = readFileSync("lib/agent-engine/edge/llm/run-model-call.ts", "utf8");
-    // `cfgUsada` é a config de QUEM responde: a da assinatura, ou a da reserva
-    // quando ela assume (#1672). Amarrar à config usada, e não à inicial, é o
-    // que mantém a regra certa depois da queda.
+    // `cfgUsada` é a config do provedor selecionado para esta chamada.
+    // Amarrar à config usada, e não à inicial, mantém a regra certa quando
+    // uma versão publicada escolhe outra credencial.
     expect(fonte).toContain("...cacheDaCauda(cfgUsada.provider, input.maxSteps),");
   });
 });

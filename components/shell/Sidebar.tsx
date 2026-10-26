@@ -1,4 +1,5 @@
 "use client";
+
 import Link from "next/link";
 import { useT } from "@/hooks/i18n/useT";
 import { usePathname } from "next/navigation";
@@ -90,12 +91,12 @@ export function SidebarContent({
    * O CONSUMIDOR do nome por organização.
    *
    * Sem ele, `settings.branding.app_name` seria campo decorativo: medido, o nome
-   * da org não aparece em lugar nenhum da casca para o cliente típico de um
+   * da org não aparece em lugar algum da casca para o cliente típico de um
    * revendedor — o único leitor é o `TenantSwitcher`, e ele devolve `null` com
    * uma organização só.
    *
    * A marca da INSTALAÇÃO continua embaixo: a organização que não definiu nome
-   * vê exatamente o que via antes. O que mudou é POR ONDE ela chega — era
+   * vê exatamente o quevia antes. O que mudou é POR ONDE ela chega — era
    * `branding()`, que no navegador lê `window.__PUBLIC_ENV__` e no servidor lê
    * `process.env`, e essas duas fontes passaram a divergir quando o layout raiz
    * começou a injetar a marca do BANCO. Divergência entre SSR e cliente aqui não
@@ -112,7 +113,7 @@ export function SidebarContent({
    * `||` e não `??`: vazio é AUSÊNCIA de logo, não "logo em branco". É a regra
    * que `resolveBranding` e `primeiroDefinido` já aplicam nas camadas de baixo, e
    * com `??` um `""` vindo de cima apagaria o logo do revendedor em vez de
-   * descer para ele — que é o contrário do que a precedência por campo promete.
+   * descer para ele — que é o contrário da precedência por campo promete.
    */
   const logo = activeOrg?.marca?.logoUrl || brand.logoUrl;
   const logoEscuro =
@@ -125,12 +126,15 @@ export function SidebarContent({
   // é a condição de `lib/branding.ts`, avaliada sobre o que a barra vai mostrar.
   const marcaDoProduto = marcaEhADoProduto({ name: nome, logoUrl: logo ?? null });
 
+  // --- início do return principal ---
+  // A estrutura usa um fragmento <>...</> que envolve todo o conteúdo da sidebar.
+  // Cada seção dentro do fragmento tem seu próprio fechamento adequado.
   return (
     <>
+      {/* Topo da sidebar: logo/nome e controle de recolher */}
       <div
         className={cn(
-          "flex h-14 items-center border-b px-4",
-          collapsed ? "justify-center" : "justify-start",
+          "bg-glass collapsed:justify-center flex h-14 items-center border-b border-border px-4",
         )}
       >
         {(logo || logoEscuro) && !collapsed ? (
@@ -199,7 +203,7 @@ export function SidebarContent({
         ) : (
           <span
             className={cn(
-              "min-w-0 truncate font-semibold tracking-tight",
+              "min-w-0 truncate font-semibold tracking-tight text-foreground",
               collapsed && "sr-only",
             )}
             title={nome}
@@ -209,10 +213,6 @@ export function SidebarContent({
         )}
         {collapsed && !marcaDoProduto && (
           <span aria-hidden className="text-lg font-bold text-primary">
-            {/* Spread e não `[0]`: nome começando com emoji ou acento composto
-                quebraria no meio do code point. Mesma regra de `resolveBranding`
-                — a inicial precisa acompanhar o nome que a barra mostra, senão
-                recolher o menu troca a marca. */}
             {[...nome][0]?.toUpperCase() ?? brand.initial}
           </span>
         )}
@@ -231,10 +231,11 @@ export function SidebarContent({
           </div>
         )}
       </div>
+
       {/* Issue #2722 — no trilho recolhido (64px) não cabe controle ao lado
           do símbolo: ele vira uma faixa imediatamente abaixo da marca. */}
       {showCollapseControl && collapsed && (
-        <div className="border-b px-2 py-1">
+        <div className="glass-panel-dark border-b px-2 py-1">
           <BotaoDeRecolher
             collapsed
             isPending={isPending}
@@ -242,6 +243,7 @@ export function SidebarContent({
           />
         </div>
       )}
+
       {/*
         A DENSIDADE É MEDIDA, NÃO ESTÉTICA.
 
@@ -276,12 +278,11 @@ export function SidebarContent({
         levou o grupo a cinco telas e a dobra estourou de novo — medido em
         1280×900, logado como admin: `scrollHeight` 776 contra 763 de altura
         visível, 13px de excesso, com o link "Audit Log" 13px abaixo da caixa de
-        conteúdo da nav. O conserto foi `/app/analise`, o hub do grupo: Evolução
-        da IA e Audit Log saíram do menu para dentro dele, e NENHUM valor deste
-        arquivo mudou por causa disso. Sobrou 19px de folga — a mesma que havia
-        antes de Atividades chegar.
+        nav. O conserto foi `/app/analise`, o hub do grupo: Evolução da IA e Audit Log
+        saíram do menu para dentro dele, e NENHUM valor deste arquivo mudou por causa disso.
+        Sobrou 19px de folga — a mesma que havia antes de Atividades chegar.
 
-        Ficam sem hub Atendimento e Canais (4 e 2 destinos quando isto foi
+        Fica sem hub Atendimento e Canais (4 e 2 destinos quando isto foi
         medido) — em qualquer um deles, o quinto destino é que cria o hub, nunca
         mais densidade raspada. A conta é fechada e vale conferir antes de abrir
         o PR: cada linha custa 32px (28px de altura + 4px de `space-y-1`), e
@@ -305,16 +306,13 @@ export function SidebarContent({
                     type="button"
                     onClick={() => toggleGrupo(group.id)}
                     aria-expanded={aberto}
-                    className="flex w-full items-center justify-between rounded-md px-3 py-1 text-xs font-medium text-muted-foreground transition-colors hover:bg-accent/40 hover:text-foreground"
+                    className="flex w-full items-center justify-between rounded-md px-3 py-1 text-xs font-medium text-muted-foreground transition-colors hover:bg-primary/5 hover:text-primary"
                   >
                     {t(group.label)}
                     <CaretDown
                       size={12}
                       weight="bold"
-                      className={cn(
-                        "shrink-0 text-text-subtle transition-transform",
-                        !aberto && "-rotate-90",
-                      )}
+                      className={cn("shrink-0 transition-transform", !aberto && "-rotate-90")}
                       aria-hidden
                     />
                   </button>
@@ -337,10 +335,10 @@ export function SidebarContent({
                           aria-current={isActive ? "page" : undefined}
                           onClick={onNavigate}
                           className={cn(
-                            "relative flex items-center gap-3 rounded-md px-3 py-1 text-sm transition-colors",
+                            "relative flex items-center gap-3 rounded-md px-3 py-2 text-sm transition-colors",
                             isActive
-                              ? "bg-accent text-accent-foreground"
-                              : "text-muted-foreground hover:bg-accent/50 hover:text-foreground",
+                              ? "bg-primary/10 font-medium text-primary"
+                              : "text-muted-foreground hover:bg-primary/5 hover:text-primary",
                             collapsed && "justify-center px-2",
                           )}
                         >
@@ -362,13 +360,9 @@ export function SidebarContent({
                       <Link
                         href={group.hub.href}
                         title={collapsed ? t(group.hub.label) : undefined}
-                        aria-current={pathname === group.hub.href ? "page" : undefined}
                         onClick={onNavigate}
                         className={cn(
-                          "flex items-center gap-3 rounded-md px-3 py-1 text-sm transition-colors",
-                          pathname === group.hub.href
-                            ? "bg-accent text-accent-foreground"
-                            : "text-muted-foreground hover:bg-accent/50 hover:text-foreground",
+                          "flex items-center gap-3 rounded-md px-3 py-2 text-sm text-muted-foreground transition-colors hover:bg-primary/5 hover:text-primary",
                           collapsed && "justify-center px-2",
                         )}
                       >
@@ -383,7 +377,7 @@ export function SidebarContent({
           );
         })}
       </nav>
-      <div className="border-t p-2">
+      <div className="border-t border-border/70 p-2">
         {rodape && (
           <Link
             href={rodape.href}
@@ -391,10 +385,10 @@ export function SidebarContent({
             aria-current={pathname.startsWith(rodape.href) ? "page" : undefined}
             onClick={onNavigate}
             className={cn(
-              "mb-1 flex items-center gap-3 rounded-md px-3 py-1 text-sm transition-colors",
+              "mb-1 flex items-center gap-3 rounded-md px-3 py-1.5 text-sm transition-colors",
               pathname.startsWith(rodape.href)
-                ? "bg-accent text-accent-foreground"
-                : "text-muted-foreground hover:bg-accent/50 hover:text-foreground",
+                ? "border border-primary/25 bg-primary/10 font-medium text-primary shadow-xs"
+                : "text-muted-foreground hover:bg-primary/5 hover:text-primary",
               collapsed && "justify-center px-2",
             )}
           >
@@ -409,43 +403,31 @@ export function SidebarContent({
 }
 
 /**
- * Issue #2722 — o MESMO controle de antes (classes, `toggleSidebar` via
- * `startTransition`, `isPending`, `aria-label` Recolher/Expandir), só que no
- * ALTO: na linha da logo quando aberta (padrão de mercado), e numa faixa sob
- * o símbolo quando recolhida — os 64px do trilho não comportam botão ao lado
- * da marca sem espremer.
+ * Botão de recolher da sidebar.
  */
 function BotaoDeRecolher({
   collapsed,
   isPending,
+  soIcone,
   onClick,
-  soIcone = false,
 }: {
   collapsed: boolean;
   isPending: boolean;
-  onClick: () => void;
-  /**
-   * Barra aberta, sem o rótulo. O review mediu (#2723) que o rótulo custa
-   * ~54px de uma linha com ~207px úteis, e uma logo-palavra de 5:1 (140px)
-   * já estourava por causa disso. Só o ícone devolve ~161px para a marca.
-   *
-   * Acessibilidade não muda: o `aria-label` é o mesmo ("Recolher sidebar"),
-   * e o `title` cobre o hover para quem só enxerga o desenho.
-   */
   soIcone?: boolean;
+  onClick: () => void;
 }) {
   const t = useT();
-  // Um rótulo só para `aria-label` e `title`: os dois nomeiam a MESMA ação.
   const rotulo = collapsed ? t("Expandir sidebar") : t("Recolher sidebar");
+
   return (
     <button
       type="button"
-      onClick={onClick}
       disabled={isPending}
       className={cn(
-        "flex w-full items-center gap-2 rounded-md px-3 py-2 text-xs text-muted-foreground hover:bg-accent/50 hover:text-foreground",
+        "flex w-full items-center gap-2 rounded-md px-3 py-2 text-xs text-muted-foreground transition-colors hover:bg-primary/5 hover:text-primary",
         (collapsed || soIcone) && "justify-center px-2",
       )}
+      onClick={onClick}
       aria-label={rotulo}
       title={collapsed || soIcone ? rotulo : undefined}
     >
@@ -463,37 +445,7 @@ export function Sidebar({ collapsed }: { collapsed: boolean }) {
   return (
     <aside
       className={cn(
-        // ⚠️ `sticky`, e NUNCA `fixed`.
-        //
-        // Com `fixed` a barra sai do fluxo: ela não ocupa lugar nenhum na linha,
-        // e quem afastava o conteúdo era um `md:ml-16`/`md:ml-60` do lado de lá.
-        // Duas medidas para a mesma coisa, em componentes diferentes — e no dia
-        // em que discordassem (largura de 60 com margem de 16), a barra passava
-        // POR CIMA da lista de conversas, escondendo o começo de cada linha.
-        //
-        // Foi assim que apareceu numa instalação real: a barra expandida, com as
-        // etiquetas legíveis, e a lista atrás dela cortada. Um F5 "consertava",
-        // que é a assinatura de servidor e navegador terem pintado estados
-        // diferentes — e `AppShell` e `Sidebar` são ambos `"use client"`.
-        //
-        // `sticky top-0 h-dvh` dá o mesmo efeito visual (a barra não rola com
-        // a página) e ela VOLTA a ocupar lugar: sobra para o conteúdo exatamente
-        // o que ela não usou, e não há segunda medida para discordar.
-        //
-        // `h-dvh` e não `h-screen`: `100vh` é a janela com a barra de endereço
-        // RECOLHIDA, e o navegador nunca corrige esse valor. No tablet entre 768
-        // e 1023px — onde esta barra JÁ aparece, porque a casca a mostra a partir
-        // de `md` — a barra media mais que a janela e o fim dela ficava fora do
-        // alcance. `dvh` acompanha a barra do navegador aparecendo e sumindo.
-        // Princípio 2 de `docs/design-system/screen-flow/07-responsive-strategy.md`.
-        //
-        // `shrink-0` porque item de flex encolhe por padrão, e uma barra de 60
-        // espremida para caber é o mesmo defeito por outro caminho.
-        //
-        // `duration-base` em vez do `duration-200` literal: 200ms é o mesmo
-        // número, mas vindo de `--duration-base`. A Lei de movimento fecha a
-        // tabela de durações, e número solto é o que a faz apodrecer.
-        "sticky top-0 z-30 flex h-dvh shrink-0 flex-col border-r bg-card transition-[width] duration-base",
+        "sticky top-0 z-30 flex h-dvh shrink-0 flex-col border-r border-border/70 bg-surface/85 backdrop-blur-xl transition-[width] duration-base",
         collapsed ? "w-16" : "w-60",
       )}
     >

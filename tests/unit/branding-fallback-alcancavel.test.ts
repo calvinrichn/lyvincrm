@@ -119,10 +119,7 @@ describe("`fallback_at` pelo `.env` — o caminho que existe", () => {
     // devolve `#0ea5e9`, que satisfaz o CHECK do banco. Recusar aqui faria o
     // operador que digitou a cor certa sem `#` ver a cor do produto e concluir
     // que o campo não funciona.
-    const marca = resolverMarca(
-      [camadaDoAmbiente({ APP_ACCENT_HEX: "0ea5e9" })],
-      REGUA_DO_PRODUTO,
-    );
+    const marca = resolverMarca([camadaDoAmbiente({ APP_ACCENT_HEX: "0ea5e9" })], REGUA_DO_PRODUTO);
     expect(marca.cor?.semente).toBe("#0ea5e9");
     expect(marca.origens.cor).toBe("env");
     expect(fallbackDoAmbiente("0ea5e9")).toBeNull();

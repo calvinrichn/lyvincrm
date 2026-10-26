@@ -51,7 +51,7 @@ export function AppShell({ sidebarCollapsed, podeAtender, children }: AppShellPr
       sumindo. Princípio 2 de `docs/design-system/screen-flow/07-responsive-strategy.md`,
       escrito em abril de 2026 e aplicado em 6 lugares de 33 até aqui.
     */
-    <div className="flex min-h-dvh w-full bg-background">
+    <div className="app-workspace flex min-h-dvh w-full bg-background">
       <BarraDeProgressoNavegacao />
       <div className="hidden md:block">
         <Sidebar collapsed={sidebarCollapsed} />
@@ -61,12 +61,7 @@ export function AppShell({ sidebarCollapsed, podeAtender, children }: AppShellPr
         nasce com `min-width: auto`, ou seja, nunca fica menor que o conteúdo —
         então qualquer bloco largo (uma fila de abas, uma tabela) empurrava a
         PÁGINA INTEIRA para o lado em vez de rolar dentro da própria caixa, e o
-        conteúdo sumia sem nada indicando que existia.
-
-        Medido em 390x844 no detalhe do agente, que tem seis abas: a página
-        estourava 476px na horizontal; com esta classe, 212px — o que sobra é o
-        cabeçalho, presente também em telas que não têm abas (a lista de agentes
-        estoura 236px). Isolado ancestral por ancestral: é este o que decide.
+        conteúdo sumiu sem nada indicando que existia.
       */}
       {/*
         Sem `md:ml-*`: a barra voltou a ocupar lugar na linha (ver o comentário
@@ -98,7 +93,7 @@ export function AppShell({ sidebarCollapsed, podeAtender, children }: AppShellPr
           peça fixa quem cobre isso é o terceiro termo do `max()` do contrato.
         */}
         <main
-          className="flex-1 overflow-auto p-4 pb-area-segura sm:p-6"
+          className="pb-area-segura flex-1 overflow-auto p-4 sm:p-6"
           style={estiloDaReserva(ocupacaoDoRodape)}
           data-rodape-ocupado={ocupacaoDoRodape}
         >
@@ -106,7 +101,7 @@ export function AppShell({ sidebarCollapsed, podeAtender, children }: AppShellPr
         </main>
       </div>
       {/*
-        A BARRA DE ABAS DO CELULAR, irmã do `<main>` e não filha dele.
+        A BARRA DE ABAS DO CELULAR, irmã do `<main>` e não filha dela.
 
         Ela é `fixed`, então o lugar na árvore não decide onde ela desenha — mas
         decide duas coisas que importam. Dentro do `<main>`, que tem

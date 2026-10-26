@@ -16,7 +16,10 @@ import {
 import { Switch } from "@/components/ui/switch";
 import { useT } from "@/hooks/i18n/useT";
 import { caminhoDaPorta, ondeOModuloAparece } from "@/lib/navigation/onde-o-modulo-aparece";
-import { MENSAGEM_DA_RECUSA_DE_ESCRITA, ehRecusaDeEscrita } from "@/lib/auth/recusa-de-escrita-de-admin";
+import {
+  MENSAGEM_DA_RECUSA_DE_ESCRITA,
+  ehRecusaDeEscrita,
+} from "@/lib/auth/recusa-de-escrita-de-admin";
 import type {
   ChaveDeOrcamentoDaInstalacao,
   ComportamentoDaInstalacao,
@@ -79,7 +82,13 @@ export function FormularioDeComportamento({
       const r = await updateComportamento({ ...valores, [campo]: valor });
       if (!r.ok) {
         setValores(anterior);
-        setErro(t(ehRecusaDeEscrita(r.error) ? MENSAGEM_DA_RECUSA_DE_ESCRITA[r.error] : "Não deu para salvar. Tente de novo em instantes."));
+        setErro(
+          t(
+            ehRecusaDeEscrita(r.error)
+              ? MENSAGEM_DA_RECUSA_DE_ESCRITA[r.error]
+              : "Não deu para salvar. Tente de novo em instantes.",
+          ),
+        );
       }
     });
   }
@@ -111,7 +120,11 @@ export function FormularioDeComportamento({
             onValueChange={(v) => trocar("orcamento_de_ia", v as ChaveDeOrcamentoDaInstalacao)}
             disabled={pendente}
           >
-            <SelectTrigger id="orcamento-de-ia" className="w-[200px]" aria-label={t("Proteção de gasto de IA")}>
+            <SelectTrigger
+              id="orcamento-de-ia"
+              className="w-[200px]"
+              aria-label={t("Proteção de gasto de IA")}
+            >
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
@@ -140,24 +153,29 @@ export function FormularioDeComportamento({
                   </p>
                 ) : assinatura.assinadas ? (
                   <p>
-                    {t("As últimas entregas do WhatsApp chegaram assinadas: sim (última em {momento}).").replace(
-                      MOMENTO,
-                      assinatura.ultimaAssinada ?? "",
-                    )}
+                    {t(
+                      "As últimas entregas do WhatsApp chegaram assinadas: sim (última em {momento}).",
+                    ).replace(MOMENTO, assinatura.ultimaAssinada ?? "")}
                   </p>
                 ) : (
                   <>
                     <p>{t("As últimas entregas do WhatsApp chegaram assinadas: não.")}</p>
                     {assinatura.ultimaAssinada && (
                       <p className="text-muted-foreground">
-                        {t("Última assinada: {momento}.").replace(MOMENTO, assinatura.ultimaAssinada)}
+                        {t("Última assinada: {momento}.").replace(
+                          MOMENTO,
+                          assinatura.ultimaAssinada,
+                        )}
                       </p>
                     )}
                   </>
                 )}
                 {assinatura.ultimaSemAssinatura && (
                   <p className="text-muted-foreground">
-                    {t("Última sem assinatura: {momento}.").replace(MOMENTO, assinatura.ultimaSemAssinatura)}
+                    {t("Última sem assinatura: {momento}.").replace(
+                      MOMENTO,
+                      assinatura.ultimaSemAssinatura,
+                    )}
                   </p>
                 )}
                 {assinatura.assinadas === true && !valores.exigir_assinatura_no_webhook && (
@@ -191,7 +209,10 @@ export function FormularioDeComportamento({
           <Select
             value={valores.divulgacao_de_pagamento}
             onValueChange={(v) =>
-              trocar("divulgacao_de_pagamento", v as ComportamentoDaInstalacao["divulgacao_de_pagamento"])
+              trocar(
+                "divulgacao_de_pagamento",
+                v as ComportamentoDaInstalacao["divulgacao_de_pagamento"],
+              )
             }
             disabled={pendente}
           >
@@ -315,7 +336,7 @@ export const MODULOS_NA_TELA: ReadonlyArray<{
     id: "modulo-login-codex",
     rotulo: "Login do Codex por assinatura",
     descricao:
-      "Ligado, cada empresa vê em Credenciais o painel para conectar a própria conta do Codex. Desligado por padrão: sem este interruptor nada aparece para as empresas, e a reserva de chamada continua sendo a chave de API da organização.",
+      "Ligado, cada empresa vê em Credenciais o painel para conectar a própria conta do ChatGPT. Desligado por padrão: sem este interruptor nada aparece para as empresas. Uma falha da assinatura não troca silenciosamente para uma chave de API.",
     foraDoMenu: "Não cria porta no menu do CRM: ele libera um painel em",
     painelEm: "/app/ai/credentials",
   },
@@ -453,7 +474,10 @@ export function FormularioDeModulos({
       </CardHeader>
       <CardContent className="space-y-4">
         {MODULOS_NA_TELA.filter((m) => !escondidos.includes(m.modulo)).map((m) => (
-          <div key={m.modulo} className="flex items-start justify-between gap-4 rounded-lg border p-4">
+          <div
+            key={m.modulo}
+            className="flex items-start justify-between gap-4 rounded-lg border p-4"
+          >
             <div className="space-y-1">
               <Label htmlFor={m.id} className="text-base">
                 {t(m.rotulo)}
@@ -473,7 +497,9 @@ export function FormularioDeModulos({
               {m.modulo === "cobranca" && estado.has("cobranca") && suspensasPorCobranca !== 0 && (
                 <p className="text-sm text-warning-fg">
                   {suspensasPorCobranca === null
-                    ? t("Não deu para contar as empresas suspensas por falta de pagamento. Desligar libera todas.")
+                    ? t(
+                        "Não deu para contar as empresas suspensas por falta de pagamento. Desligar libera todas.",
+                      )
                     : `${t("Empresas suspensas por falta de pagamento que serão liberadas ao desligar:")} ${suspensasPorCobranca}`}
                 </p>
               )}

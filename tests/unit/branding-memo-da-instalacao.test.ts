@@ -147,10 +147,9 @@ describe("o memo da marca da instalação atravessa instâncias do módulo", () 
   it("a invalidação feita pela instância da ROTA alcança a instância da TELA", async () => {
     const tela = await instancia();
     const rota = await instancia();
-    expect(
-      tela,
-      "controle: sem duas instâncias distintas este teste não reproduz nada",
-    ).not.toBe(rota);
+    expect(tela, "controle: sem duas instâncias distintas este teste não reproduz nada").not.toBe(
+      rota,
+    );
 
     // 1. A tela renderizou uma vez — o memo guardou a linha SEM logo.
     expect((await tela.marcaDaInstalacao())?.logo_path).toBeNull();
@@ -319,10 +318,7 @@ describe("a leitura que FALHOU depois da escrita não vira fato memoizado", () =
     //    fica vermelha sem o conserto.
     banco.erro = null;
     const linha = await tela.marcaDaInstalacao();
-    expect(
-      banco.leituras,
-      "a falha não pode ser servida do memo como se fosse leitura",
-    ).toBe(2);
+    expect(banco.leituras, "a falha não pode ser servida do memo como se fosse leitura").toBe(2);
     expect(linha?.logo_path, "o logo recém-subido tem de aparecer no render seguinte").toBe(
       CAMINHO_SUBIDO,
     );

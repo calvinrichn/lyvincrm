@@ -25,24 +25,24 @@ import type { Regua } from "./contraste";
 
 export const REGUA_DO_PRODUTO: Regua = {
   rampaDoProduto: [
-    "#f3f6f1",
-    "#e4ebe0",
-    "#c8d6c1",
-    "#a4ba9a",
-    "#82a077",
-    "#67885d",
-    "#506d48",
-    "#41573b",
-    "#374731",
-    "#2f3c2b",
-    "#171f15",
+    "#eff5ff",
+    "#e0ecff",
+    "#c2daff",
+    "#9ac1ff",
+    "#72a9ff",
+    "#4c92ff",
+    "#1677ff",
+    "#195ec4",
+    "#194c9a",
+    "#19407c",
+    "#051b3e",
   ],
   claro: {
     nome: "claro",
     base: [
       {
         chave: "--color-bg",
-        hex: "#faf9f6",
+        hex: "#f3f6fb",
       },
       {
         chave: "--color-surface",
@@ -50,7 +50,7 @@ export const REGUA_DO_PRODUTO: Regua = {
       },
       {
         chave: "--color-surface-elevated",
-        hex: "#f5f3ee",
+        hex: "#f8fafd",
       },
     ],
     tingidas: [
@@ -75,6 +75,16 @@ export const REGUA_DO_PRODUTO: Regua = {
         contra: null,
       },
       {
+        token: "--color-accent-hover",
+        tipo: "componente",
+        fonte: {
+          tipo: "grau",
+          indice: 7,
+          alfa: 1,
+        },
+        contra: null,
+      },
+      {
         token: "--color-accent-fg",
         tipo: "texto",
         fonte: {
@@ -94,21 +104,11 @@ export const REGUA_DO_PRODUTO: Regua = {
         ],
       },
       {
-        token: "--color-accent-hover",
-        tipo: "componente",
-        fonte: {
-          tipo: "grau",
-          indice: 7,
-          alfa: 1,
-        },
-        contra: null,
-      },
-      {
         token: "--ring",
         tipo: "componente",
         fonte: {
           tipo: "grau",
-          indice: 5,
+          indice: 6,
           alfa: 1,
         },
         contra: null,
@@ -118,13 +118,13 @@ export const REGUA_DO_PRODUTO: Regua = {
         tipo: "texto",
         fonte: {
           tipo: "grau",
-          indice: 10,
+          indice: 0,
           alfa: 1,
         },
         contra: [
           {
             tipo: "grau",
-            indice: 2,
+            indice: 7,
             alfa: 1,
           },
         ],
@@ -134,7 +134,7 @@ export const REGUA_DO_PRODUTO: Regua = {
         tipo: "componente",
         fonte: {
           tipo: "grau",
-          indice: 5,
+          indice: 6,
           alfa: 1,
         },
         contra: null,
@@ -143,33 +143,33 @@ export const REGUA_DO_PRODUTO: Regua = {
     semanticas: [
       {
         nome: "success",
-        hex: "#5a8a5f",
+        hex: "#1677ff",
       },
       {
         nome: "warning",
-        hex: "#b07a2b",
+        hex: "#68758a",
       },
       {
         nome: "error",
-        hex: "#a94a3c",
+        hex: "#4b5870",
       },
       {
         nome: "info",
-        hex: "#4a7a93",
+        hex: "#1677ff",
       },
     ],
     neutros: [
-      "#faf9f6",
-      "#f3f1ec",
-      "#e7e3da",
-      "#d2cdbf",
-      "#a9a395",
-      "#7d786c",
-      "#5d594f",
-      "#46433b",
-      "#2e2c26",
-      "#1c1a16",
-      "#0e0d0a",
+      "#f8fafc",
+      "#f1f4f8",
+      "#e3e8ef",
+      "#cbd3df",
+      "#a2aec1",
+      "#8290a5",
+      "#68758a",
+      "#4b5870",
+      "#2c3a52",
+      "#17243b",
+      "#0b1220",
     ],
     indices: {
       accent: 6,
@@ -183,15 +183,15 @@ export const REGUA_DO_PRODUTO: Regua = {
     base: [
       {
         chave: "--color-bg",
-        hex: "#161510",
+        hex: "#0b1220",
       },
       {
         chave: "--color-surface",
-        hex: "#1d1c17",
+        hex: "#17243b",
       },
       {
         chave: "--color-surface-elevated",
-        hex: "#272620",
+        hex: "#24334b",
       },
     ],
     tingidas: [
@@ -199,7 +199,7 @@ export const REGUA_DO_PRODUTO: Regua = {
         chave: "--color-accent-soft",
         fonte: {
           tipo: "literal",
-          hex: "#82a077",
+          hex: "#4c92ff",
           alfa: 0.16,
         },
       },
@@ -216,6 +216,16 @@ export const REGUA_DO_PRODUTO: Regua = {
         contra: null,
       },
       {
+        token: "--color-accent-hover",
+        tipo: "componente",
+        fonte: {
+          tipo: "grau",
+          indice: 3,
+          alfa: 1,
+        },
+        contra: null,
+      },
+      {
         token: "--color-accent-fg",
         tipo: "texto",
         fonte: {
@@ -233,16 +243,6 @@ export const REGUA_DO_PRODUTO: Regua = {
             alfa: 1,
           },
         ],
-      },
-      {
-        token: "--color-accent-hover",
-        tipo: "componente",
-        fonte: {
-          tipo: "grau",
-          indice: 3,
-          alfa: 1,
-        },
-        contra: null,
       },
       {
         token: "--ring",
@@ -284,33 +284,33 @@ export const REGUA_DO_PRODUTO: Regua = {
     semanticas: [
       {
         nome: "success",
-        hex: "#82a077",
+        hex: "#1677ff",
       },
       {
         nome: "warning",
-        hex: "#d09455",
+        hex: "#68758a",
       },
       {
         nome: "error",
-        hex: "#c87263",
+        hex: "#4b5870",
       },
       {
         nome: "info",
-        hex: "#7da9bf",
+        hex: "#1677ff",
       },
     ],
     neutros: [
-      "#f5f4ef",
-      "#e6e4dc",
-      "#bbb8ac",
-      "#8e8b7f",
-      "#605e54",
-      "#444239",
-      "#33312a",
-      "#272620",
-      "#1d1c17",
-      "#161510",
-      "#0c0b08",
+      "#f8fafc",
+      "#f1f4f8",
+      "#e3e8ef",
+      "#cbd3df",
+      "#a2aec1",
+      "#8290a5",
+      "#68758a",
+      "#4b5870",
+      "#2c3a52",
+      "#17243b",
+      "#0b1220",
     ],
     indices: {
       accent: 4,

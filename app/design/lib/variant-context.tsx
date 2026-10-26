@@ -99,7 +99,7 @@ function applyToRoot(s: State) {
 
 export function VariantProvider({ children }: { children: React.ReactNode }) {
   const [state, setState] = React.useState<State>({
-    palette: "sage",
+    palette: "liquid-glass",
     typo: "bricolage-jakarta",
     density: "equilibrada",
     theme: "light",
@@ -111,7 +111,7 @@ export function VariantProvider({ children }: { children: React.ReactNode }) {
       const raw = localStorage.getItem(STORAGE);
       if (raw) {
         const parsed = JSON.parse(raw) as Partial<State>;
-        setState((prev) => ({ ...prev, ...parsed }));
+        setState((prev) => ({ ...prev, ...parsed, palette: "liquid-glass" }));
       }
     } catch {}
     setHydrated(true);

@@ -26,7 +26,7 @@
  * obrigatório, então quem a usa está coberto pelo próprio contrato. Esta cerca
  * existe para quem escreve o `insert` à mão.
  */
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { execFileSync } from "node:child_process";
 import { join } from "node:path";
 
@@ -41,7 +41,9 @@ function arquivosComInsertDireto(): string[] {
     encoding: "utf8",
   })
     .split("\n")
-    .filter((f) => /\.tsx?$/.test(f));
+    .filter((f) => /\.tsx?$/.test(f))
+    // Removido no disco mas ainda no índice (deleção não preparada) não é fonte.
+    .filter((f) => existsSync(join(RAIZ, f)));
 
   return todos.filter((f) => {
     const fonte = readFileSync(join(RAIZ, f), "utf8");

@@ -118,16 +118,14 @@ describe("o tema não diverge entre o SSR e a primeira renderização do cliente
     const doServidor = renderizarComoServidor();
     const doCliente = renderizarComoPrimeiraPassadaDoCliente();
 
-    // Os dois precisam dizer "system" — é o valor que `readStoredTheme()`
-    // devolve sem `window`, e é o que a hidratação tem de bater ANTES do
-    // efeito que sincroniza com o localStorage rodar.
-    expect(doServidor).toContain("Tema: system");
+    // Os dois precisam dizer "light": este é o padrão antes de ler preferências salvas.
+    expect(doServidor).toContain("Tema: light");
     expect(
       doCliente,
       "A primeira renderização do cliente leu o localStorage direto no " +
         "inicializador do useState, produzindo 'Tema: dark' — diferente do " +
-        "que o servidor mandou ('Tema: system'). É o hydration mismatch.",
-    ).toContain("Tema: system");
+        "que o servidor mandou ('Tema: light'). É o hydration mismatch.",
+    ).toContain("Tema: light");
     expect(doCliente).toBe(doServidor);
   });
 
@@ -142,7 +140,7 @@ describe("o tema não diverge entre o SSR e a primeira renderização do cliente
 
   it("GUARDA DE VACUIDADE: depois do efeito, o tema real aparece", () => {
     // Sem este caso, os dois de cima passariam num componente que nunca
-    // reflete o tema salvo — "sempre system" bateria com "sempre system"
+    // reflete o tema salvo — "sempre light" bateria com "sempre light"
     // para sempre, e o defeito oposto (a preferência do usuário nunca é
     // lida) passaria despercebido.
     window.localStorage.setItem(CHAVE, "dark");

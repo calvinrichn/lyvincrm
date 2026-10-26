@@ -11,7 +11,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { signInWithPassword } from "@/app/actions/auth/signInWithPassword";
-import { Eye, EyeSlash } from "@/lib/ui/icons";
+import { EnvelopeSimple, Eye, EyeSlash } from "@/lib/ui/icons";
 
 export function LoginForm({ next }: { next?: string }) {
   const t = useT();
@@ -60,19 +60,33 @@ export function LoginForm({ next }: { next?: string }) {
   };
 
   return (
-    <form method="post" onSubmit={handleSubmit(onSubmit)} className="space-y-4" noValidate>
+    <form
+      method="post"
+      onSubmit={handleSubmit(onSubmit)}
+      className="w-full max-w-md space-y-4"
+      noValidate
+    >
       <div className="space-y-1.5">
         <Label htmlFor="email">{t("Email")}</Label>
-        <Input
-          id="email"
-          type="email"
-          autoComplete="email"
-          autoFocus
-          aria-invalid={errors.email ? true : undefined}
-          {...register("email")}
-        />
+        <div className="relative">
+          <EnvelopeSimple
+            aria-hidden
+            className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-text-muted"
+          />
+          <Input
+            id="email"
+            type="email"
+            autoComplete="email"
+            autoFocus
+            aria-invalid={errors.email ? true : undefined}
+            className="pl-10"
+            {...register("email")}
+          />
+        </div>
         {errors.email && (
-          <p className="text-xs text-destructive">{t(errors.email.message ?? "")}</p>
+          <p className="text-xs text-destructive" role="alert">
+            {t(errors.email.message ?? "")}
+          </p>
         )}
       </div>
       <div className="space-y-1.5">
@@ -88,28 +102,34 @@ export function LoginForm({ next }: { next?: string }) {
           />
           <button
             type="button"
-            className="absolute inset-y-0 right-0 flex w-11 items-center justify-center rounded-r-sm text-muted-foreground transition-colors hover:text-foreground focus-visible:ring-2 focus-visible:ring-accent-500 focus-visible:outline-hidden focus-visible:ring-inset"
+            className="absolute inset-y-0 right-0 flex w-11 items-center justify-center rounded-r-md text-text-muted transition-colors hover:text-primary focus-visible:ring-2 focus-visible:ring-primary focus-visible:outline-hidden"
             aria-pressed={showPassword}
             onClick={() => setShowPassword((visible) => !visible)}
           >
             {/* Nome em sr-only, não aria-label: getByLabel(/senha/i) casa aria-label e acharia o botão junto do campo. */}
             <span className="sr-only">{t(showPassword ? "Ocultar senha" : "Mostrar senha")}</span>
-            {showPassword ? <EyeSlash size={20} aria-hidden /> : <Eye size={20} aria-hidden />}
+            {showPassword ? (
+              <EyeSlash aria-hidden className="h-5 w-5" />
+            ) : (
+              <Eye aria-hidden className="h-5 w-5" />
+            )}
           </button>
         </div>
         {errors.password && (
-          <p className="text-xs text-destructive">{t(errors.password.message ?? "")}</p>
+          <p className="text-xs text-destructive" role="alert">
+            {t(errors.password.message ?? "")}
+          </p>
         )}
       </div>
       {serverError && (
         <div
-          className="rounded-md border border-destructive/30 bg-destructive/10 px-3 py-2 text-sm text-destructive"
+          className="mb-4 rounded-md border border-destructive/30 bg-destructive/10 p-3 text-sm text-destructive"
           role="alert"
         >
           {serverError}
         </div>
       )}
-      <Button type="submit" className="w-full" disabled={isPending}>
+      <Button type="submit" className="w-full" disabled={isPending} aria-busy={isPending}>
         {isPending ? t("Entrando...") : t("Entrar")}
       </Button>
     </form>

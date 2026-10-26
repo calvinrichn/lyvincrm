@@ -147,21 +147,39 @@ function cadeiaDeImports(arquivo: string, vistos = new Set<string>()): string[] 
   if (vistos.has(arquivo)) return [];
   vistos.add(arquivo);
   const achados: string[] = [];
-  let fonte: string;
-  try {
-    fonte = readFileSync(arquivo, "utf8");
-  } catch {
-    return [];
-  }
-  for (const especificador of importesDe(fonte)) {
+  for (const { especificador, local } of importesResolvidos(arquivo)) {
     if (PROIBIDOS.test(especificador)) {
       achados.push(`${relativoEmBarraNormal(RAIZ, arquivo)} → ${especificador}`);
       continue;
     }
-    const local = resolverLocal(especificador, arquivo);
     if (local) achados.push(...cadeiaDeImports(local, vistos));
   }
   return achados;
+}
+
+/**
+ * Leitura + resolução dos imports de UM arquivo, memoizada. A cadeia de cada
+ * tela é percorrida inteira (com o seu próprio `vistos`), então o mesmo arquivo
+ * é visitado por centenas de telas; ler e resolver de novo a cada visita levava
+ * o caso a ~30s e ao timeout de 15s. O cache não muda O QUE é percorrido —
+ * só evita refazer I/O idêntico.
+ */
+const CACHE_DE_IMPORTS = new Map<string, { especificador: string; local: string | null }[]>();
+function importesResolvidos(arquivo: string): { especificador: string; local: string | null }[] {
+  const pronto = CACHE_DE_IMPORTS.get(arquivo);
+  if (pronto) return pronto;
+  let fonte: string;
+  try {
+    fonte = readFileSync(arquivo, "utf8");
+  } catch {
+    fonte = "";
+  }
+  const lista = importesDe(fonte).map((especificador) => ({
+    especificador,
+    local: PROIBIDOS.test(especificador) ? null : resolverLocal(especificador, arquivo),
+  }));
+  CACHE_DE_IMPORTS.set(arquivo, lista);
+  return lista;
 }
 
 describe("tela alcançável não come dado de mentira", () => {

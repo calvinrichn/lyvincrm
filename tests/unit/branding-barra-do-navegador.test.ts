@@ -2,10 +2,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
 
-import {
-  coresDaBarraDoNavegador,
-  type CorDaBarra,
-} from "@/lib/branding/barra-do-navegador";
+import { coresDaBarraDoNavegador, type CorDaBarra } from "@/lib/branding/barra-do-navegador";
 import type { Regua, TemaDaRegua } from "@/lib/branding/contraste";
 import { REGUA_DO_PRODUTO } from "@/lib/branding/regua-do-produto";
 
@@ -25,8 +22,7 @@ const RAIZ = process.cwd();
  *     devolver sempre a mesma constante.
  */
 describe("cor da barra do navegador", () => {
-  const bg = (tema: TemaDaRegua) =>
-    tema.base.find((t) => t.chave === "--color-bg")?.hex;
+  const bg = (tema: TemaDaRegua) => tema.base.find((t) => t.chave === "--color-bg")?.hex;
 
   it("as duas entradas saem da régua, não de literal digitado", () => {
     const cores = coresDaBarraDoNavegador(REGUA_DO_PRODUTO);

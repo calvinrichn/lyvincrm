@@ -1,5 +1,5 @@
 import { execFileSync } from "node:child_process";
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { dirname, join, normalize } from "node:path";
 
 import { describe, expect, it } from "vitest";
@@ -123,7 +123,9 @@ describe("pr-mexe-na-imagem", () => {
       // Arquivo de teste co-localizado: o tsconfig.json o exclui (`**/*.test.ts`),
       // o `next build` não o typecheca, e nada da imagem o executa.
       .filter((f) => !/\.test\.[cm]?[jt]sx?$/.test(f))
-      .filter((f) => !SO_FORA_DA_IMAGEM.has(f));
+      .filter((f) => !SO_FORA_DA_IMAGEM.has(f))
+      // Rastreado mas apagado na árvore de trabalho: não entra no contexto do build.
+      .filter((f) => existsSync(f));
     expect(arquivos.length).toBeGreaterThan(500);
 
     const IMPORT = /(?:from\s+|import\s*\(\s*|import\s+|require\(\s*)['"]((?:\.{1,2}\/|@\/)[^'"]+)['"]/g;

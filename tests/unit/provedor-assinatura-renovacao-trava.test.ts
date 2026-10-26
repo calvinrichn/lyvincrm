@@ -10,9 +10,8 @@
  *     A cobertura com dois processos está em
  *     `credenciais-login-codex-por-empresa.test.ts`.
  *  2. `refresh_token_revoked` NÃO tenta de novo: repetir é mandar de propósito
- *     um token sabidamente revogado — e o motivo vira decisão de queda pelas
- *     funções que já existem em `reserva-da-assinatura.ts` (reserva se há,
- *     humano se não há).
+ *     um token sabidamente revogado. A falha fica no método explicitamente
+ *     selecionado, sem escolher outra credencial.
  *  3. A janela de renovação continua sendo de 8 dias, e `expires_at` nulo
  *     nunca decide sozinho: renovar sem precisar troca um token bom por nada.
  *
@@ -27,7 +26,6 @@ import { describe, expect, it, vi } from "vitest";
 
 import {
   JANELA_DE_RENOVACAO_MS,
-  quedaPorTokenRevogado,
   renovacaoProxima,
   renovarSeProxima,
 } from "@/lib/ai/pontos/renovacao-da-assinatura";
@@ -69,28 +67,15 @@ describe("a janela de renovação continua sendo a mesma", () => {
   });
 
   it("renovarSeProxima só chama o provedor quando a janela abriu", async () => {
-    const renovar = vi.fn(async () => ({ access_token: "x", refresh_token: "y", expires_at: null }));
+    const renovar = vi.fn(async () => ({
+      access_token: "x",
+      refresh_token: "y",
+      expires_at: null,
+    }));
     expect(await renovarSeProxima({ expiraEm: null, renovar })).toBe(false);
     expect(renovar).not.toHaveBeenCalled();
 
     expect(await renovarSeProxima({ expiraEm: Date.now() + 60 * 60 * 1000, renovar })).toBe(true);
     expect(renovar).toHaveBeenCalledTimes(1);
-  });
-});
-
-describe("refresh_token_revoked vira decisão de queda — pelas funções que já existem", () => {
-  it("havendo reserva, a chamada cai na chave da empresa", () => {
-    expect(quedaPorTokenRevogado(true)).toEqual({
-      acao: "tentar_reserva",
-      provedorDeReserva: "openai",
-      motivo: "sem_autorizacao",
-    });
-  });
-
-  it("sem reserva, a conversa passa para um humano — nunca fica calada", () => {
-    expect(quedaPorTokenRevogado(false)).toEqual({
-      acao: "passar_para_humano",
-      motivo: "sem_autorizacao",
-    });
   });
 });

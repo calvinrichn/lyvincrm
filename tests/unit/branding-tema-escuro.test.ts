@@ -98,7 +98,10 @@ describe("cor da marca no tema escuro (#2482)", () => {
   for (const caso of CASOS) {
     describe(caso.rotulo, () => {
       it("sem a segunda cor, o CSS continua sendo o de hoje — os dois casos da tabela", () => {
-        const css = cssDaMarca(corDe(caso.camada({ accent_hex: SEMENTE_CLARA, accent_dark_hex: null })), caso.escopo).css;
+        const css = cssDaMarca(
+          corDe(caso.camada({ accent_hex: SEMENTE_CLARA, accent_dark_hex: null })),
+          caso.escopo,
+        ).css;
         const { claro, escuro } = blocos(css);
 
         // Tabela da issue, coluna "verde muito escuro": claro = a própria
@@ -111,7 +114,10 @@ describe("cor da marca no tema escuro (#2482)", () => {
       });
 
       it("com as duas, o claro usa a primeira e o escuro deriva da segunda", () => {
-        const css = cssDaMarca(corDe(caso.camada({ accent_hex: SEMENTE_CLARA, accent_dark_hex: SEMENTE_ESCURA })), caso.escopo).css;
+        const css = cssDaMarca(
+          corDe(caso.camada({ accent_hex: SEMENTE_CLARA, accent_dark_hex: SEMENTE_ESCURA })),
+          caso.escopo,
+        ).css;
         const { claro, escuro } = blocos(css);
 
         // Critério 2: claro `#1c261d` (o verde), escuro o tom da âmbar que
@@ -126,7 +132,10 @@ describe("cor da marca no tema escuro (#2482)", () => {
       });
 
       it("os dois blocos seguem declarando o MESMO conjunto de tokens", () => {
-        const css = cssDaMarca(corDe(caso.camada({ accent_hex: SEMENTE_CLARA, accent_dark_hex: SEMENTE_ESCURA })), caso.escopo).css;
+        const css = cssDaMarca(
+          corDe(caso.camada({ accent_hex: SEMENTE_CLARA, accent_dark_hex: SEMENTE_ESCURA })),
+          caso.escopo,
+        ).css;
         const { claro, escuro } = blocos(css);
         expect(tokens(escuro)).toEqual(tokens(claro));
         expect(tokens(claro).length).toBeGreaterThan(0);
@@ -135,7 +144,10 @@ describe("cor da marca no tema escuro (#2482)", () => {
       it("a segunda cor pinta igual à primeira quando as duas são a mesma", () => {
         // Controle: se o par só funcionasse para valores diferentes, o teste
         // acima provaria um caso e não a regra.
-        const css = cssDaMarca(corDe(caso.camada({ accent_hex: SEMENTE_CLARA, accent_dark_hex: SEMENTE_CLARA })), caso.escopo).css;
+        const css = cssDaMarca(
+          corDe(caso.camada({ accent_hex: SEMENTE_CLARA, accent_dark_hex: SEMENTE_CLARA })),
+          caso.escopo,
+        ).css;
         const { escuro } = blocos(css);
         expect(escuro).toContain("--color-accent: #8a948b;");
       });
@@ -179,10 +191,9 @@ describe("o que o sistema ajustou, com as duas cores (#2482)", () => {
 
       it("roxo + cinza: o aviso de cor neutra é do MODO ESCURO, nunca da cor principal", () => {
         const camada = caso.camada({ accent_hex: "#7a5cd6", accent_dark_hex: "#333333" });
-        expect(sigla(camada)).toEqual([
-          "accent_deslocado|claro|--color-accent",
-          "cor_escura_acromatica|escuro|--color-accent",
-        ]);
+        // Na paleta azul o roxo já cabe no claro sem andar (remedido): sobra só o
+        // aviso do escuro — que é exatamente o que este caso vigia.
+        expect(sigla(camada)).toEqual(["cor_escura_acromatica|escuro|--color-accent"]);
         const texto = textos(camada);
         expect(texto).toContain("A cor do modo escuro é um tom neutro");
         expect(texto).not.toContain("reservada ao logo");
@@ -194,7 +205,6 @@ describe("o que o sistema ajustou, com as duas cores (#2482)", () => {
         // avisos do escuro que ele de fato pinta.
         expect(sigla(caso.camada({ accent_hex: SEMENTE_CLARA, accent_dark_hex: null }))).toEqual([
           "accent_deslocado|escuro|--color-accent",
-          "redundancia_nao_cromatica_necessaria|escuro|success",
         ]);
       });
     });

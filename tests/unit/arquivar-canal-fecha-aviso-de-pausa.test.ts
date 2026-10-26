@@ -9,7 +9,7 @@
  * caminho novo que arquive canal sem fechar o aviso reprova aqui.
  */
 import { execFileSync } from "node:child_process";
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 
 const ARQUIVA = /archived_at:\s*(now|agora|new Date)/;
@@ -18,7 +18,9 @@ const FECHA = /\b(sincronizarAvisoDePausa|fecharAvisoDePausaDoCanalArquivado)\(/
 
 const fontes = execFileSync("git", ["ls-files", "app", "lib", "workers"], { encoding: "utf8" })
   .split("\n")
-  .filter((f) => /\.tsx?$/.test(f) && !/\.test\.tsx?$/.test(f));
+  .filter((f) => /\.tsx?$/.test(f) && !/\.test\.tsx?$/.test(f))
+  // o índice do git ainda lista arquivo apagado na árvore e não commitado
+  .filter((f) => existsSync(f));
 
 const arquivam = fontes.filter((f) => {
   const s = readFileSync(f, "utf8");

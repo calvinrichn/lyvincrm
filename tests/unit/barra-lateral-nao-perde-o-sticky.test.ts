@@ -27,12 +27,20 @@ import { describe, expect, it } from "vitest";
 
 const CSS = readFileSync(join(__dirname, "..", "..", "app", "globals.css"), "utf8");
 
-/** O bloco de uma regra de topo (`html {` / `body {`) dentro de `@layer base`. */
+/**
+ * As declarações que valem para `html` / `body` dentro de `@layer base`. A
+ * regra pode ser só do seletor (`html {`) ou de uma lista (`html,\n  body {`):
+ * junta o corpo de toda regra de topo cuja lista de seletores inclui o pedido.
+ */
 function blocoDe(seletor: string): string {
-  const i = CSS.indexOf(`\n  ${seletor} {`);
-  expect(i, `não achei a regra \`${seletor}\` em globals.css`).toBeGreaterThan(-1);
-  const fim = CSS.indexOf("\n  }", i);
-  return CSS.slice(i, fim);
+  const rx = /\n  ((?:[^{}\n]+,\n  )*[^{}\n]+) \{([^}]*)\n  \}/g;
+  const corpos: string[] = [];
+  for (const m of CSS.matchAll(rx)) {
+    const lista = (m[1] ?? "").split(",").map((x) => x.trim());
+    if (lista.includes(seletor)) corpos.push(m[2] ?? "");
+  }
+  expect(corpos.length, `não achei a regra \`${seletor}\` em globals.css`).toBeGreaterThan(0);
+  return corpos.join("\n");
 }
 
 describe("a rede contra scroll horizontal não pode matar o sticky", () => {

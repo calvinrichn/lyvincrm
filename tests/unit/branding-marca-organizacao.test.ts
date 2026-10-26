@@ -184,7 +184,16 @@ describe("ler `settings.branding` sem confiar em nada", () => {
     // metade cabem lá. Isto roda no layout que embrulha `/app` inteiro — uma
     // exceção aqui é 500 em todas as telas do tenant, inclusive na tela onde o
     // admin corrigiria o valor.
-    for (const lixo of [null, undefined, 42, "texto", [1, 2], { branding: 42 }, { branding: "azul" }, { branding: [1] }]) {
+    for (const lixo of [
+      null,
+      undefined,
+      42,
+      "texto",
+      [1, 2],
+      { branding: 42 },
+      { branding: "azul" },
+      { branding: [1] },
+    ]) {
       expect(() => marcaDaOrganizacaoDeSettings(lixo)).not.toThrow();
       expect(marcaDaOrganizacaoDeSettings(lixo), JSON.stringify(lixo) ?? "undefined").toBeNull();
     }
@@ -209,7 +218,8 @@ describe("ler `settings.branding` sem confiar em nada", () => {
         branding: {
           app_name: "Loja da Ana",
           accent_hex: "#b3261e",
-          logo_path: "11111111-1111-4111-8111-111111111111/22222222-2222-4222-8222-222222222222.png",
+          logo_path:
+            "11111111-1111-4111-8111-111111111111/22222222-2222-4222-8222-222222222222.png",
           // `logo_url` NÃO é lido nesta camada, e continua no fixture de
           // propósito: é chave que existe no jsonb de clones antigos e a
           // asserção de que ela é IGNORADA é a metade do caso que uma leitura

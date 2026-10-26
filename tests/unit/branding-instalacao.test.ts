@@ -21,11 +21,7 @@ import {
   type LinhaDaMarca,
 } from "@/lib/branding/instalacao";
 import { REGUA_DO_PRODUTO } from "@/lib/branding/regua-do-produto";
-import {
-  camadaDaInstalacao,
-  camadaDoAmbiente,
-  resolverMarca,
-} from "@/lib/branding/resolve";
+import { camadaDaInstalacao, camadaDoAmbiente, resolverMarca } from "@/lib/branding/resolve";
 
 const REGUA = REGUA_DO_PRODUTO;
 
@@ -146,7 +142,9 @@ describe("o que conta como FALLBACK (e o que é só ruído)", () => {
   it("dívida declarada da fase não é falha do operador", () => {
     // `token_nao_serializado` diz que as semânticas não saem no CSS desta fase —
     // decisão nossa, não erro de quem configurou a cor.
-    expect(motivoDoFallback([{ codigo: "token_nao_serializado", alvo: "--color-success" }])).toBeNull();
+    expect(
+      motivoDoFallback([{ codigo: "token_nao_serializado", alvo: "--color-success" }]),
+    ).toBeNull();
   });
 
   it("`algoritmo_desconhecido` não é fallback — é exatamente o rollback funcionando", () => {
@@ -157,15 +155,13 @@ describe("o que conta como FALLBACK (e o que é só ruído)", () => {
   });
 
   it("recusa da serialização acende, com o alvo junto", () => {
-    expect(
-      motivoDoFallback([{ codigo: "valor_fora_da_allowlist", alvo: "--color-accent" }]),
-    ).toBe("valor_fora_da_allowlist@--color-accent");
+    expect(motivoDoFallback([{ codigo: "valor_fora_da_allowlist", alvo: "--color-accent" }])).toBe(
+      "valor_fora_da_allowlist@--color-accent",
+    );
   });
 
   it("recusa da resolução acende", () => {
-    expect(motivoDoFallback([{ codigo: "semente_invalida", alvo: null }])).toBe(
-      "semente_invalida",
-    );
+    expect(motivoDoFallback([{ codigo: "semente_invalida", alvo: null }])).toBe("semente_invalida");
   });
 
   it("junta as recusas ordenadas e sem repetir, ignorando o ruído em volta", () => {

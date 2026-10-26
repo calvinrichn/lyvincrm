@@ -22,7 +22,7 @@
  *     que obriga quem escreve a encarar onde o gate roda.
  */
 import { execFileSync } from "node:child_process";
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { dirname, join, normalize } from "node:path";
 import { describe, expect, it } from "vitest";
 
@@ -46,7 +46,9 @@ const REGEX_DOS_GATES = ["G1_REGEX", "G4_LEGAL_REGEX"];
 function arquivosVersionados(...padroes: string[]): string[] {
   return execFileSync("git", ["ls-files", "--", ...padroes], { cwd: RAIZ, encoding: "utf8" })
     .split("\n")
-    .filter(Boolean);
+    .filter(Boolean)
+    // Removido no disco mas ainda no índice (deleção não preparada) não é fonte.
+    .filter((p) => existsSync(join(RAIZ, p)));
 }
 
 /** Nomes que `arquivo` importa de `modulo` ("*" = o módulo inteiro). */

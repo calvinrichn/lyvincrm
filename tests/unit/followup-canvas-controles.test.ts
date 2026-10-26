@@ -31,18 +31,18 @@ describe("controles do canvas de follow-up seguem o tema", () => {
   it("pinta o botão com surface e o ícone com text, não com o branco da lib", () => {
     const corpo = bloco(".react-flow");
     expect(corpo).toMatch(
-      /--xy-controls-button-background-color:\s*var\(--color-surface\)/,
+      /--xy-controls-button-background-color:\s*var\(--surface\)/,
     );
-    expect(corpo).toMatch(/--xy-controls-button-color:\s*var\(--color-text\)/);
+    expect(corpo).toMatch(/--xy-controls-button-color:\s*var\(--foreground\)/);
     expect(corpo).toMatch(
-      /--xy-controls-button-border-color:\s*var\(--color-border\)/,
+      /--xy-controls-button-border-color:\s*var\(--border-default\)/,
     );
   });
 
   it("não deixa o fundo do grupo de controles no branco da lib", () => {
     const corpo = bloco(".react-flow__controls");
-    expect(corpo).toMatch(/background:\s*var\(--color-surface\)/);
-    expect(corpo).toMatch(/border:\s*1px solid var\(--color-border\)/);
+    expect(corpo).toMatch(/background:\s*var\(--surface\)/);
+    expect(corpo).toMatch(/border:\s*1px solid var\(--border-default\)/);
   });
 
   /**
@@ -50,14 +50,14 @@ describe("controles do canvas de follow-up seguem o tema", () => {
    * (`#b1b1b7`) dá 2,03:1 sobre o fundo `#faf9f6` — abaixo dos 3:1 que a WCAG
    * 1.4.11 pede para elemento gráfico essencial, e a linha É o desenho do fluxo.
    * O contraste está medido no comentário do CSS; aqui a rede é o token, que
-   * troca sozinho com o tema (o único que passa nos dois é `text-muted`).
+   * troca sozinho com o tema (o único que passa nos dois é `muted`).
    */
   it("a linha da aresta sai de um token, nunca do cinza padrão da lib", () => {
     const corpo = bloco(".react-flow");
-    expect(corpo).toMatch(/--xy-edge-stroke:\s*var\(--color-text-muted\)/);
-    expect(corpo).toMatch(/--xy-edge-stroke-selected:\s*var\(--color-accent\)/);
+    expect(corpo).toMatch(/--xy-edge-stroke:\s*var\(--muted\)/);
+    expect(corpo).toMatch(/--xy-edge-stroke-selected:\s*var\(--primary\)/);
     // A linha que o usuário ARRASTA para criar a ligação lê outra var.
-    expect(corpo).toMatch(/--xy-connectionline-stroke:\s*var\(--color-accent\)/);
+    expect(corpo).toMatch(/--xy-connectionline-stroke:\s*var\(--primary\)/);
     // Sem o sufixo `-default`: com ele, a var da lib venceria e nada mudaria.
     expect(corpo).not.toMatch(/--xy-edge-stroke-default/);
   });

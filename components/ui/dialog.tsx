@@ -26,7 +26,7 @@ const DialogOverlay = React.forwardRef<
       // do plugin `tailwindcss-animate`, que nunca foi instalado neste repo, e
       // classe inexistente no Tailwind não gera CSS nem erro. A régua está em
       // `app/globals.css`.
-      "ds-cortina fixed inset-0 z-50 bg-black/80",
+      "ds-cortina fixed inset-0 z-50 bg-neutral-950/45 backdrop-blur-sm",
       className,
     )}
     {...props}
@@ -60,7 +60,7 @@ const DialogContent = React.forwardRef<
           // `ds-modal` animam a mesma propriedade `translate` e terminam no
           // mesmo `-50% -50%`, então o modal nunca sai do centro — o porquê
           // inteiro está no bloco do modal em `app/globals.css`.
-          "ds-modal fixed top-[50%] left-[50%] z-50 grid max-h-[calc(100dvh-2rem)] w-full max-w-lg translate-x-[-50%] translate-y-[-50%] gap-4 overflow-y-auto border bg-background p-6 shadow-lg sm:rounded-lg",
+          "ds-modal modal-glass fixed top-[50%] left-[50%] z-50 grid max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] max-w-lg translate-x-[-50%] translate-y-[-50%] gap-4 overflow-y-auto bg-surface-strong p-5 shadow-lg sm:w-full sm:p-6",
           className,
         )}
         {...props}

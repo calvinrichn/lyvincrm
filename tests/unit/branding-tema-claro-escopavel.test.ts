@@ -24,7 +24,13 @@ function blocoDe(seletor: string): Map<string, string> {
     if (linha === "}") return decls;
     if (!linha.startsWith("--")) continue;
     const corte = linha.indexOf(":");
-    decls.set(linha.slice(0, corte).trim(), linha.slice(corte + 1).replace(/;$/, "").trim());
+    decls.set(
+      linha.slice(0, corte).trim(),
+      linha
+        .slice(corte + 1)
+        .replace(/;$/, "")
+        .trim(),
+    );
   }
   throw new Error(`o bloco \`${seletor}\` não fecha`);
 }

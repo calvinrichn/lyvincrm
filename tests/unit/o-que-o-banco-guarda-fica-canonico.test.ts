@@ -1,4 +1,4 @@
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { execFileSync } from "node:child_process";
 import { join, sep } from "node:path";
 
@@ -128,6 +128,8 @@ function fontesDoProduto(): { rel: string; texto: string }[] {
   return saida
     .split("\n")
     .filter((p) => /\.tsx?$/.test(p) && !/\.test\.tsx?$/.test(p))
+    // Removido no disco mas ainda no índice (deleção não preparada) não é fonte.
+    .filter((p) => existsSync(join(RAIZ, p)))
     .map((rel) => ({ rel, texto: readFileSync(join(RAIZ, rel.split("/").join(sep)), "utf8") }));
 }
 

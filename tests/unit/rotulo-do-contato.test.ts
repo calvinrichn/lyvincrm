@@ -247,7 +247,9 @@ describe("a sétima cópia não nasce", () => {
     return execFileSync("git", DIRETORIOS, { encoding: "utf8" })
       .split("\n")
       .filter((f) => /\.(ts|tsx)$/.test(f) && !/\.test\.tsx?$/.test(f))
-      .filter((f) => f !== "lib/contacts/rotulo-do-contato.ts");
+      .filter((f) => f !== "lib/contacts/rotulo-do-contato.ts")
+      // Rastreado mas apagado na árvore de trabalho: não há código ali para reincidir.
+      .filter((f) => fs.existsSync(path.join(process.cwd(), f)));
   }
 
   /** Uma passada só serve aos dois casos: o que reincide e o que a lista autoriza em vão. */
