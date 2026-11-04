@@ -91,6 +91,21 @@ describe("GET /api/v1/honorarios/contratos", () => {
     expect(res.status).toBe(403);
   });
 
+  // Medido em 2026-11-04 numa instalação real: pela REST, a tabela ausente chega como
+  // PGRST205 ("not in the schema cache"), nunca como 42P01 — e a tela dava 500.
+  it("módulo não instalado pela REST (PGRST205) → 409 com mensagem clara, não 500", async () => {
+    autorizadoComo("viewer");
+    const { client } = fakeSupabase({ data: null, error: { code: "PGRST205" } });
+    vi.mocked(createClient).mockResolvedValue(client as never);
+
+    const { GET } = await import("./route");
+    const res = await GET(new NextRequest("http://localhost/api/v1/honorarios/contratos"));
+
+    expect(res.status).toBe(409);
+    const body = await res.json();
+    expect(body.error.code).toBe("module_not_installed");
+  });
+
   it("módulo não instalado (42P01) → 409 com mensagem clara, não 500", async () => {
     autorizadoComo("viewer");
     const { client } = fakeSupabase({ data: null, error: { code: "42P01" } });

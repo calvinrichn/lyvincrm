@@ -3,7 +3,6 @@ import { ImageResponse } from "next/og";
 import { marcaEhADoProduto } from "@/lib/branding";
 import { logger } from "@/lib/logger";
 
-import { CORES_DA_MARCA, SIMBOLO } from "./desenho";
 import { letraDoIcone } from "./icone";
 import {
   baseDoStorage,
@@ -75,18 +74,7 @@ export async function gerarIconeDoApp(
           // O src é data: gerado de bytes limitados do Storage da instalação.
           // eslint-disable-next-line @next/next/no-img-element
           <img src={imagem} alt="" width={lado} height={lado} style={{ objectFit: "contain" }} />
-        ) : produto ? (
-          <svg
-            viewBox={SIMBOLO.viewBox}
-            width={Math.round(lado * 0.78)}
-            height={Math.round(lado * 0.78)}
-          >
-            <g fill={CORES_DA_MARCA.claro.simbolo} transform={SIMBOLO.transform}>
-              <path d={SIMBOLO.d} />
-              <rect {...SIMBOLO.modulo} />
-            </g>
-          </svg>
-        ) : (
+        ) : produto ? null : (
           (letraDoIcone(marca.nome) ?? "")
         )}
       </div>,

@@ -38,7 +38,14 @@ export function channelLabel(
   c: Pick<ChannelSession, "display_name" | "phone_number" | "waha_session_name">,
   t: (texto: string) => string = (texto) => texto,
 ): string {
-  return c.display_name || c.phone_number || c.waha_session_name || t("Número sem nome");
+  // `waha_session_name` é identificador interno (ex.: `org_8cf5…_89b6…`): nunca
+  // vai para a tela — além de não dizer nada a ninguém, sem espaços ele rebenta
+  // a largura de títulos e diálogos (medido no "Excluir", 2026-11-04).
+  void c.waha_session_name;
+  // O número é gravado só com dígitos (`258840270949`); na tela leva o `+`.
+  const telefone =
+    c.phone_number && /^\d+$/.test(c.phone_number) ? `+${c.phone_number}` : c.phone_number;
+  return c.display_name || telefone || t("Número sem nome");
 }
 
 /**
@@ -80,8 +87,7 @@ export function useChannelSessions(opts?: { refetchInterval?: number; enabled?: 
      * tela segue sem escolha, como antes — uma leitura ruim não pode travar o
      * atendimento).
      */
-    refetch: async (): Promise<ChannelSession[] | undefined> =>
-      (await query.refetch()).data?.data,
+    refetch: async (): Promise<ChannelSession[] | undefined> => (await query.refetch()).data?.data,
   };
 }
 
@@ -96,6 +102,7 @@ export function useChannelSessions(opts?: { refetchInterval?: number; enabled?: 
 export function deriveOverallHealth(sessions: ChannelSession[] | undefined): ConnectionHealth {
   if (!sessions || sessions.length === 0) return "none";
   if (sessions.some((s) => s.status === "FAILED" || s.status === "STOPPED")) return "down";
-  if (sessions.some((s) => s.status === "STARTING" || s.status === "SCAN_QR_CODE")) return "connecting";
+  if (sessions.some((s) => s.status === "STARTING" || s.status === "SCAN_QR_CODE"))
+    return "connecting";
   return "connected";
 }

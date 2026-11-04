@@ -81,20 +81,22 @@ describe("marcaEhADoProduto", () => {
 });
 
 describe("o desenho na barra lateral", () => {
-  it("aberta e sem marca própria, mostra o logotipo do produto (SVG, não <img>)", () => {
+  it("aberta e sem marca própria, escreve o nome do produto em texto (não <img>)", () => {
     renderSidebar(PADRAO, false);
     const logotipo = screen.getByRole("img", { name: DEFAULT_APP_NAME });
-    expect(logotipo.tagName.toLowerCase()).toBe("svg");
+    expect(logotipo.textContent).toBe(DEFAULT_APP_NAME);
     // O e2e `marca-logo.spec.ts` lê "barra sem <img>" como "sem logo do
     // revendedor"; um <img> do produto aqui faria a spec medir a coisa errada.
     expect(document.querySelector("img")).toBeNull();
-    // Nem o nome em texto: o logotipo já o escreve.
-    expect(screen.queryByText(DEFAULT_APP_NAME)).toBeNull();
+    // O nome aparece UMA vez — o logotipo é o próprio texto.
+    expect(screen.getAllByText(DEFAULT_APP_NAME)).toHaveLength(1);
   });
 
-  it("recolhida, mostra só o símbolo — e não a inicial em texto", () => {
+  // O símbolo "L" foi retirado do produto Lyvin (2026-11-04): recolhida, a
+  // barra não desenha marca nenhuma — nem o símbolo, nem a inicial em texto.
+  it("recolhida, não mostra o símbolo nem a inicial em texto", () => {
     renderSidebar(PADRAO, true);
-    expect(screen.getByRole("img", { name: DEFAULT_APP_NAME }).tagName.toLowerCase()).toBe("svg");
+    expect(document.querySelector("svg[role=img]")).toBeNull();
     expect(screen.queryByText("L")).toBeNull();
   });
 
@@ -140,9 +142,9 @@ describe("as cores do desenho", () => {
     }
   });
 
-  it("decorativo esconde do leitor de tela; sem isso, nomeia a marca", () => {
+  it("o símbolo sozinho não desenha nada; o logotipo nomeia a marca", () => {
     render(<SimboloDoProduto nome="Marca X" decorativo />);
-    expect(document.querySelector("svg")?.getAttribute("aria-hidden")).toBe("true");
+    expect(document.querySelector("svg")).toBeNull();
     cleanup();
     render(<LogotipoDoProduto nome="Marca X" />);
     expect(screen.getByRole("img", { name: "Marca X" })).toBeTruthy();
@@ -152,9 +154,11 @@ describe("as cores do desenho", () => {
 describe("o favicon segue a mesma regra", () => {
   const icone = fs.readFileSync(path.join(process.cwd(), "app/icon.tsx"), "utf8");
 
-  it("desenha o símbolo quando a marca é a do produto, e a inicial quando não é", () => {
+  // Sem símbolo desde 2026-11-04: com a marca do produto o ícone da aba é transparente.
+  it("não desenha o símbolo quando a marca é a do produto, e a inicial quando não é", () => {
     expect(icone).toMatch(/marcaEhADoProduto\(\{ name: marca\.nome, logoUrl: marca\.logoUrl \}\)/);
-    expect(icone).toMatch(/<path d=\{SIMBOLO\.d\}/);
+    expect(icone).not.toMatch(/SIMBOLO/);
+    expect(icone).toMatch(/background: "transparent"/);
     expect(icone).toMatch(/letraDoIcone\(marca\.nome\)/);
   });
 });

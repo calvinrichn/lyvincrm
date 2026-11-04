@@ -8,6 +8,7 @@ import { TOTPInput } from "@/components/auth/TOTPInput";
 import { RecoveryCodesPanel } from "@/components/auth/RecoveryCodesPanel";
 import { enrollMfa } from "@/app/actions/auth/enrollMfa";
 import { confirmMfaEnroll } from "@/app/actions/auth/confirmMfaEnroll";
+import { signOut } from "@/app/actions/auth/signOut";
 
 type Step = "intro" | "scan" | "codes";
 
@@ -26,8 +27,30 @@ interface EnrollState {
  *
  * On completion, reloads the page so the parent layout re-evaluates the gate.
  */
-export function MfaEnrollModal({ motivo = "obrigatorio" }: { motivo?: "obrigatorio" | "escolha" } = {}) {
+export function MfaEnrollModal({
+  motivo = "obrigatorio",
+  onCancel,
+}: { motivo?: "obrigatorio" | "escolha"; onCancel?: () => void } = {}) {
   const t = useT();
+  const [saindo, startSaida] = useTransition();
+  // Todo modal tem saída. Quem ativa por escolha CANCELA e volta à tela; no
+  // bloqueador obrigatório não há tela para onde voltar, então a saída é SAIR
+  // DA CONTA. O fator não verificado que ficar para trás é apagado no próximo
+  // `enrollMfa` (ver o cabeçalho dele), então abandonar não deixa lixo.
+  const sair = () => {
+    if (onCancel) return onCancel();
+    startSaida(async () => {
+      await signOut();
+    });
+  };
+  useEffect(() => {
+    if (!onCancel || step === "codes") return;
+    const aoTeclar = (e: KeyboardEvent) => {
+      if (e.key === "Escape") onCancel();
+    };
+    window.addEventListener("keydown", aoTeclar);
+    return () => window.removeEventListener("keydown", aoTeclar);
+  });
   const [step, setStep] = useState<Step>("intro");
   const [enrollState, setEnrollState] = useState<EnrollState | null>(null);
   const [code, setCode] = useState("");
@@ -74,6 +97,12 @@ export function MfaEnrollModal({ motivo = "obrigatorio" }: { motivo?: "obrigator
       setStep("codes");
     });
   };
+
+  const botaoDeSaida = (
+    <Button type="button" variant="ghost" className="w-full" onClick={sair} disabled={saindo}>
+      {onCancel ? t("Cancelar") : saindo ? t("Saindo...") : t("Sair da conta")}
+    </Button>
+  );
 
   return (
     <div
@@ -122,6 +151,7 @@ export function MfaEnrollModal({ motivo = "obrigatorio" }: { motivo?: "obrigator
             >
               {t("Iniciar configuração")}
             </Button>
+            {botaoDeSaida}
           </div>
         )}
 
@@ -132,7 +162,9 @@ export function MfaEnrollModal({ motivo = "obrigatorio" }: { motivo?: "obrigator
                 {t("Escaneie o QR code")}
               </h2>
               <p className="mt-1 text-sm text-muted-foreground">
-                {t("Abra seu app autenticador, adicione uma nova conta e digite o código de 6 dígitos abaixo.")}
+                {t(
+                  "Abra seu app autenticador, adicione uma nova conta e digite o código de 6 dígitos abaixo.",
+                )}
               </p>
             </div>
 
@@ -156,7 +188,7 @@ export function MfaEnrollModal({ motivo = "obrigatorio" }: { motivo?: "obrigator
                   <summary className="cursor-pointer">
                     {t("Não consegue escanear? Digite o código manual")}
                   </summary>
-                  <code className="mt-2 block break-all rounded-md bg-muted p-2 font-mono">
+                  <code className="mt-2 block rounded-md bg-muted p-2 font-mono break-all">
                     {enrollState.secret}
                   </code>
                 </details>
@@ -189,6 +221,7 @@ export function MfaEnrollModal({ motivo = "obrigatorio" }: { motivo?: "obrigator
                 </div>
               </>
             )}
+            {botaoDeSaida}
           </div>
         )}
 

@@ -19,13 +19,14 @@ const authRef: { user: Pick<AuthUser, "is_platform_admin">; activeOrg: ActiveOrg
   user: { is_platform_admin: false },
   activeOrg: null,
 };
+const pathnameRef = { atual: "/app/inbox" };
 
 vi.mock("@/hooks/auth/AuthProvider", () => ({
   useAuth: () => authRef,
   usePermission: () => false,
 }));
 vi.mock("next/navigation", () => ({
-  usePathname: () => "/app/inbox",
+  usePathname: () => pathnameRef.atual,
 }));
 vi.mock("@/components/connections/ConnectionHealthDot", () => ({
   ConnectionHealthDot: () => null,
@@ -57,7 +58,10 @@ function comoPapel(role: ActiveOrg["role"]) {
   authRef.activeOrg = { orgId: "org-1", name: "Org", role };
 }
 
-afterEach(cleanup);
+afterEach(() => {
+  pathnameRef.atual = "/app/inbox";
+  cleanup();
+});
 
 describe("Sidebar agrupado", () => {
   it("renderiza os títulos de grupo na ordem de uso", () => {
@@ -173,11 +177,39 @@ describe("Sidebar agrupado", () => {
     expect(screen.getByRole("link", { name: /Inbox/ })).toBeTruthy();
   });
 
+  it("separa os grupos no trilho recolhido sem esconder todos os separadores", () => {
+    comoPapel("admin");
+    render(<Sidebar collapsed />);
+    const separadores = document.querySelectorAll("[data-sidebar-separador]");
+    expect(separadores.length).toBeGreaterThan(1);
+    expect(separadores[0]).toHaveClass("hidden");
+    expect(
+      [...separadores].slice(1).every((separador) => !separador.classList.contains("hidden")),
+    ).toBe(true);
+  });
+
   it("marca a rota atual com aria-current", () => {
     comoPapel("admin");
     render(<Sidebar collapsed={false} />);
     expect(screen.getByRole("link", { name: /Inbox/ })).toHaveAttribute("aria-current", "page");
     // "Kanban" saiu da interface; o item da mesma URL agora se chama "Funis".
     expect(screen.getByRole("link", { name: "Funis" })).not.toHaveAttribute("aria-current");
+  });
+
+  it("marca também o hub e Configurações quando a pessoa está nessas áreas", () => {
+    comoPapel("admin");
+    pathnameRef.atual = "/app/crm";
+    const { rerender } = render(<Sidebar collapsed={false} />);
+    expect(screen.getByRole("link", { name: "Ver tudo em CRM" })).toHaveAttribute(
+      "aria-current",
+      "page",
+    );
+
+    pathnameRef.atual = "/app/settings/security";
+    rerender(<Sidebar collapsed={false} />);
+    expect(screen.getByRole("link", { name: "Configurações" })).toHaveAttribute(
+      "aria-current",
+      "page",
+    );
   });
 });

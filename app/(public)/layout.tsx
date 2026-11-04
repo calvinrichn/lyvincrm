@@ -111,10 +111,13 @@ export default async function PublicLayout({ children }: { children: React.React
             </div>
           ) : marcaEhADoProduto({ name: marca.nome, logoUrl: null }) ? (
             <div className="flex justify-center">
-              <LogotipoDoProduto nome={marca.nome} className="h-12 w-auto" />
+              <LogotipoDoProduto nome={marca.nome} className="text-3xl" />
             </div>
           ) : null}
-          {children}
+          {/* O cartão de vidro é da CASCA, não de cada tela: antes só o login o
+              tinha, e cadastro, recuperação e MFA chegavam sem moldura — a mesma
+              divergência que o comentário do logo, acima, explica. */}
+          <main className="glass-panel login-card w-full p-6 sm:p-8">{children}</main>
         </div>
       </div>
     </IdiomaProvider>

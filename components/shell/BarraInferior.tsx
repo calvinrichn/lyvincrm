@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useSearchParams } from "next/navigation";
 
 import { ContadorDaFila } from "@/components/shell/ContadorDaFila";
 import { ContadorDeCasos } from "@/components/shell/ContadorDeCasos";
@@ -97,7 +97,27 @@ const VAGAS = 4;
  * `SidebarContent`: ausente quer dizer "não filtra por área", e um `?? []`
  * esconderia Análise e Agente de IA de uma vez.
  */
+/**
+ * Dentro de uma conversa no celular (`/app/inbox?id=…`) a barra SAI: ali a
+ * tela é do chat, e o rodapé de navegação disputava altura com a caixa de
+ * escrever (pedido do dono, 2026-11-04). Para voltar, o chat tem o "voltar"
+ * do próprio cabeçalho.
+ *
+ * A decisão mora num invólucro, e não num `return null` dentro da barra, porque
+ * `usePecaDoRodape` registra a altura da peça como piso mesmo sem medir — a
+ * reserva só é liberada quando o componente que chama o hook DESMONTA.
+ */
 export function BarraInferior() {
+  const pathname = usePathname();
+  const busca = useSearchParams();
+  const numaConversa =
+    (pathname === "/app/inbox" || pathname.startsWith("/app/inbox/")) &&
+    (Boolean(busca.get("id")) || pathname.startsWith("/app/inbox/"));
+  if (numaConversa) return null;
+  return <BarraDeAbas />;
+}
+
+function BarraDeAbas() {
   const t = useT();
   const pathname = usePathname();
   const { user, activeOrg } = useAuth();

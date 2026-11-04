@@ -102,7 +102,12 @@ const DialogTitle = React.forwardRef<
 >(({ className, ...props }, ref) => (
   <DialogPrimitive.Title
     ref={ref}
-    className={cn("text-lg leading-none font-semibold tracking-tight", className)}
+    className={cn(
+      // `overflow-wrap:anywhere`: nome longo sem espaços (telefone, e-mail,
+      // identificador) quebra a linha em vez de alargar o diálogo e esconder os botões.
+      "text-lg leading-snug font-semibold tracking-tight [overflow-wrap:anywhere]",
+      className,
+    )}
     {...props}
   />
 ));

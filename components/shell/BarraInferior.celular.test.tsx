@@ -19,6 +19,7 @@ import { describe, expect, it, vi } from "vitest";
 const estado = {
   role: "admin" as string | null,
   caminho: "/app/inbox",
+  busca: "",
 };
 
 vi.mock("@/hooks/auth/AuthProvider", () => ({
@@ -34,7 +35,10 @@ vi.mock("@/hooks/auth/AuthProvider", () => ({
   }),
 }));
 vi.mock("@/hooks/i18n/useT", () => ({ useT: () => (s: string) => s }));
-vi.mock("next/navigation", () => ({ usePathname: () => estado.caminho }));
+vi.mock("next/navigation", () => ({
+  usePathname: () => estado.caminho,
+  useSearchParams: () => new URLSearchParams(estado.busca),
+}));
 // Os contadores leem React Query; a presença deles tem teste próprio. Aqui
 // interessa que a barra os POSICIONE, então viram marcas visíveis.
 vi.mock("@/components/shell/ContadorDaFila", () => ({
@@ -81,15 +85,27 @@ describe("a barra de abas do celular", () => {
     expect(screen.getByTestId("mais").getAttribute("data-como-aba")).toBe("true");
   });
 
-  it("a aba da conversa continua acesa dentro de `/app/inbox/[id]`", () => {
+  // Pedido do dono (2026-11-04): dentro de uma conversa a tela é do chat, e a
+  // barra disputava altura com a caixa de escrever. Ela sai — nas duas formas
+  // de endereço da conversa — e volta na lista.
+  it("some dentro de uma conversa (`?id=` ou `/app/inbox/[id]`) e volta na lista", () => {
     estado.role = "admin";
+    estado.caminho = "/app/inbox";
+    estado.busca = "id=abc-123";
+    const { unmount } = montar();
+    expect(screen.queryByRole("navigation", { name: "Navegação rápida" })).toBeNull();
+    unmount();
+
+    estado.busca = "";
     estado.caminho = "/app/inbox/abc-123";
+    const segundo = montar();
+    expect(screen.queryByRole("navigation", { name: "Navegação rápida" })).toBeNull();
+    segundo.unmount();
+
+    estado.caminho = "/app/inbox";
     montar();
     const inbox = screen.getByRole("link", { name: /Inbox/ });
-    // Igualdade de caminho apagaria a barra inteira justamente na tela de
-    // conversa, que é onde se passa mais tempo no celular.
     expect(inbox.getAttribute("aria-current")).toBe("page");
-    estado.caminho = "/app/inbox";
   });
 
   it("o contador do Inbox é um PONTO, não um número ao lado do rótulo", () => {

@@ -65,10 +65,8 @@ export default async function SignupPage({
     return (
       <div className="space-y-6 text-center">
         <div className="space-y-1.5">
-          <h1 className="text-2xl font-semibold tracking-tight">
-            {t("Cadastro apenas por convite")}
-          </h1>
-          <p className="text-sm text-muted-foreground">
+          <h1 className="glass-title">{t("Cadastro apenas por convite")}</h1>
+          <p className="text-sm text-text-muted">
             {conviteExpirado
               ? t(
                   "Esse convite expirou ou não é mais válido. Peça um novo a quem te convidou — esta instalação não aceita cadastro sem convite.",
@@ -87,19 +85,19 @@ export default async function SignupPage({
 
   return (
     <div className="space-y-6">
-      <div className="space-y-1.5 text-center">
-        <h1 className="text-2xl font-semibold tracking-tight">{t("Criar conta")}</h1>
-        <p className="text-sm text-muted-foreground">
+      <header className="space-y-1 text-center">
+        <h1 className="glass-title">{t("Criar conta")}</h1>
+        <p className="text-sm text-text-muted">
           {convite
             ? t("Crie sua senha para entrar na empresa que te convidou")
             : `${t("Comece a usar o")} ${marca.nome} ${t("em minutos")}`}
         </p>
         {modo === "com_aprovacao" && (
-          <p className="text-sm text-muted-foreground">
+          <p className="text-sm text-text-muted">
             {t("Nesta instalação, a empresa só é criada depois da aprovação de quem administra.")}
           </p>
         )}
-      </div>
+      </header>
 
       {conviteExpirado && (
         <p
@@ -117,9 +115,9 @@ export default async function SignupPage({
           convidado e cria a conta com Google ganharia uma empresa própria. */}
       <EntrarComGoogle convite={convite?.token} />
 
-      <p className="text-center text-sm text-muted-foreground">
+      <p className="text-center text-sm text-text-muted">
         {t("Já tem conta?")}{" "}
-        <Link href="/login" className="font-medium text-foreground underline underline-offset-4">
+        <Link href="/login" className="font-medium text-primary underline underline-offset-4">
           {t("Entrar")}
         </Link>
       </p>

@@ -1,5 +1,6 @@
 import { createHash, randomBytes } from "node:crypto";
 
+import { REGIAO_PADRAO } from "@/lib/instalacao/regiao-padrao";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { audit } from "@/lib/audit";
 
@@ -111,6 +112,7 @@ export async function ensureTenantForUser(
         display_name: orgName,
         legal_name: orgName,
         status: "active",
+        ...REGIAO_PADRAO,
         created_by: user.id,
       })
       .select("id, slug")
@@ -195,8 +197,7 @@ export function slugDoProvisionamento(integration: string, externalId: string): 
  */
 function marcadorDe(fonte: unknown): MarcadorDeProvisionamento | null {
   const m = (fonte as { provisioning?: unknown } | null)?.provisioning as
-    | Partial<MarcadorDeProvisionamento>
-    | undefined;
+    Partial<MarcadorDeProvisionamento> | undefined;
   return typeof m?.integration === "string" && typeof m?.external_id === "string"
     ? { integration: m.integration, external_id: m.external_id }
     : null;
@@ -262,7 +263,10 @@ export async function provisionExternalTenant(
     }
     if (!data) return null;
     const achado = marcadorDe(data.settings);
-    if (achado?.integration !== marcador.integration || achado.external_id !== marcador.external_id) {
+    if (
+      achado?.integration !== marcador.integration ||
+      achado.external_id !== marcador.external_id
+    ) {
       throw new ProvisionConflictError();
     }
     const ownerId = data.created_by ?? (await findAdminMember(admin, data.id));

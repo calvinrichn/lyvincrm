@@ -173,9 +173,9 @@ describe("o rótulo É o da página /channels", () => {
     expect(rotuloDoCanalDaConversa(null)).toBeNull();
   });
 
-  it("NUNCA entrega o id do transporte (org_…) que /channels só mostra no último degrau", () => {
+  it("NUNCA entrega o id do transporte (org_…), nem em /channels nem no cabeçalho", () => {
     const canal = { display_name: null, phone_number: null, waha_session_name: "org_2dd5e6ea" };
-    expect(channelLabel(canal)).toBe("org_2dd5e6ea");
+    expect(channelLabel(canal)).toBe("Número sem nome");
     expect(rotuloDoCanalDaConversa(canal)).toBeNull();
   });
 });

@@ -16,6 +16,7 @@
  *   OWNER_ORG_NAME='Minha Empresa' npx tsx scripts/bootstrap-owner.ts
  */
 
+import { REGIAO_PADRAO } from "../lib/instalacao/regiao-padrao";
 import { createClient } from "@supabase/supabase-js";
 import * as fs from "node:fs";
 import * as path from "node:path";
@@ -57,9 +58,7 @@ const ORG_NAME = env.OWNER_ORG_NAME || "Minha Empresa";
  * `APP_LOCALE=en` não pode derrubar a instalação nem escrever lixo no banco.
  */
 const IDIOMAS_SERVIDOS = ["pt-BR", "es"] as const;
-const APP_LOCALE = (IDIOMAS_SERVIDOS as readonly string[]).includes(
-  (env.APP_LOCALE ?? "").trim(),
-)
+const APP_LOCALE = (IDIOMAS_SERVIDOS as readonly string[]).includes((env.APP_LOCALE ?? "").trim())
   ? (env.APP_LOCALE as string).trim()
   : "pt-BR";
 
@@ -72,13 +71,15 @@ if (!OWNER_EMAIL || !OWNER_PASSWORD) {
 
 /** slug seguro (o tipo da coluna é restrito): minúsculo, hífens, sem acento. */
 function slugify(s: string): string {
-  return s
-    .normalize("NFD")
-    .replace(/[̀-ͯ]/g, "")
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, "-")
-    .replace(/^-+|-+$/g, "")
-    .slice(0, 40) || "minha-empresa";
+  return (
+    s
+      .normalize("NFD")
+      .replace(/[̀-ͯ]/g, "")
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, "-")
+      .replace(/^-+|-+$/g, "")
+      .slice(0, 40) || "minha-empresa"
+  );
 }
 
 const admin = createClient(SUPABASE_URL, SERVICE_ROLE, {
@@ -124,6 +125,7 @@ async function ensureOrg(ownerId: string): Promise<string> {
       display_name: ORG_NAME,
       legal_name: ORG_NAME,
       locale: APP_LOCALE,
+      ...REGIAO_PADRAO,
       created_by: ownerId,
     } as never)
     .select("id")
@@ -168,11 +170,12 @@ async function aplicarProvedorEscolhido(orgId: string): Promise<void> {
     .select("settings")
     .eq("id", orgId)
     .maybeSingle();
-  const settings = ((org as { settings?: Record<string, unknown> } | null)?.settings ?? {}) as Record<
+  const settings = ((org as { settings?: Record<string, unknown> } | null)?.settings ??
+    {}) as Record<string, unknown>;
+  const llm = ((settings["llm"] as Record<string, unknown> | undefined) ?? {}) as Record<
     string,
     unknown
   >;
-  const llm = ((settings["llm"] as Record<string, unknown> | undefined) ?? {}) as Record<string, unknown>;
 
   const escolha = await escolherModeloNoCatalogo(admin, escolhido);
   const modelo = escolha?.escolhido ? escolha.modelId : null;
@@ -182,7 +185,10 @@ async function aplicarProvedorEscolhido(orgId: string): Promise<void> {
         `gravo só o provedor, e o modelo padrão se escolhe em Agente de IA → Provedores.`,
     );
   }
-  const novoLlm = modelo === null ? { ...llm, provider: escolhido } : { ...llm, provider: escolhido, default_model: modelo };
+  const novoLlm =
+    modelo === null
+      ? { ...llm, provider: escolhido }
+      : { ...llm, provider: escolhido, default_model: modelo };
 
   const { error } = await admin
     .from("organizations")
@@ -198,7 +204,9 @@ async function aplicarProvedorEscolhido(orgId: string): Promise<void> {
     );
     return;
   }
-  console.log(`[bootstrap] provedor de IA da organização: ${escolhido}${modelo === null ? "" : ` (modelo ${modelo})`}`);
+  console.log(
+    `[bootstrap] provedor de IA da organização: ${escolhido}${modelo === null ? "" : ` (modelo ${modelo})`}`,
+  );
 }
 
 async function ensureMembership(userId: string, orgId: string): Promise<void> {
@@ -266,7 +274,9 @@ async function main(): Promise<void> {
   const orgId = await ensureOrg(ownerId);
   await ensureMembership(ownerId, orgId);
   await ensurePlatformAdmin(ownerId);
-  console.log(`\n✅ Bootstrap completo.\n  dono: ${OWNER_EMAIL}\n  org:  ${orgId}\n  Faça login em ${env.NEXT_PUBLIC_APP_URL || "https://<seu-dominio>"} e conclua o onboarding.`);
+  console.log(
+    `\n✅ Bootstrap completo.\n  dono: ${OWNER_EMAIL}\n  org:  ${orgId}\n  Faça login em ${env.NEXT_PUBLIC_APP_URL || "https://<seu-dominio>"} e conclua o onboarding.`,
+  );
 }
 
 main().catch((err) => {

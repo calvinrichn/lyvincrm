@@ -1,4 +1,3 @@
-import { LOGOTIPO, SIMBOLO } from "@/lib/branding/desenho";
 import { cn } from "@/lib/utils";
 
 /**
@@ -46,44 +45,34 @@ function acessibilidade(nome: string, decorativo: boolean) {
     : ({ role: "img", "aria-label": nome } as const);
 }
 
-/** O símbolo sozinho — para a barra recolhida, avatar e cantos apertados. */
-export function SimboloDoProduto({ nome, className, decorativo = false }: Props) {
-  return (
-    <svg
-      viewBox={SIMBOLO.viewBox}
-      className={cn("shrink-0", className)}
-      {...acessibilidade(nome, decorativo)}
-    >
-      <g className={SIMBOLO_CLARO_ESCURO} transform={SIMBOLO.transform}>
-        <path d={SIMBOLO.d} />
-        <rect {...SIMBOLO.modulo} />
-      </g>
-    </svg>
-  );
+/**
+ * O símbolo sozinho foi RETIRADO do produto Lyvin (pedido do dono, 2026-11-04):
+ * o quadrado com o "L" não aparece em tela nenhuma. Mantém-se a assinatura para
+ * os chamadores (barra recolhida, admin, onboarding) não precisarem de ramo
+ * próprio — devolver `null` é a decisão, num sítio só.
+ */
+export function SimboloDoProduto(_props: Props) {
+  return null;
 }
 
-/** Símbolo + nome — para a barra aberta e a fachada de entrada. */
+/**
+ * Só o nome, em TEXTO — barra aberta e fachada de entrada.
+ *
+ * Até 2026-11-04 eram letras desenhadas ("Lyvin" + "CRM", separadas). O dono
+ * pediu o nome "LyvinCRM" em tudo: escrever o `nome` resolvido garante que o
+ * logotipo diz exatamente o que a instalação configurou, sem desenho para
+ * divergir dele.
+ */
 export function LogotipoDoProduto({ nome, className, decorativo = false }: Props) {
   return (
-    <svg
-      viewBox={LOGOTIPO.viewBox}
-      className={cn("shrink-0", className)}
+    <span
+      className={cn(
+        "inline-flex shrink-0 items-center text-lg font-bold tracking-tight text-[#17243b] dark:text-[#f3f6fc]",
+        className,
+      )}
       {...acessibilidade(nome, decorativo)}
     >
-      <g className={SIMBOLO_CLARO_ESCURO} transform={LOGOTIPO.simbolo.transform}>
-        <path d={LOGOTIPO.simbolo.d} />
-        <rect {...LOGOTIPO.simbolo.modulo} />
-      </g>
-      <g className={NOME_CLARO_ESCURO}>
-        {LOGOTIPO.nome.map((g) => (
-          <path key={g.transform} transform={g.transform} d={g.d} />
-        ))}
-      </g>
-      <g className={SUFIXO_CLARO_ESCURO}>
-        {LOGOTIPO.sufixo.map((g) => (
-          <path key={g.transform} transform={g.transform} d={g.d} />
-        ))}
-      </g>
-    </svg>
+      {nome}
+    </span>
   );
 }

@@ -18,10 +18,7 @@ import { RecoveryCodesPanel } from "@/components/auth/RecoveryCodesPanel";
 import { MfaEnrollModal } from "@/components/auth/MfaEnrollModal";
 import { regenerateRecoveryCodes } from "@/app/actions/settings/regenerateRecoveryCodes";
 import { signOutEverywhere } from "@/app/actions/settings/signOutEverywhere";
-import {
-  definirExigenciaDeMfa,
-  desativarMfaDaConta,
-} from "@/app/actions/auth/politicaDeMfa";
+import { definirExigenciaDeMfa, desativarMfaDaConta } from "@/app/actions/auth/politicaDeMfa";
 import { ROTULO_DO_PAPEL } from "@/lib/auth/types";
 import type { PapelMinimoDeMfa } from "@/lib/auth/politica-mfa";
 import { PainelDeChamadaDeVoz } from "@/components/voice/PainelDeChamadaDeVoz";
@@ -96,7 +93,7 @@ export function SecurityClient({
     <div className="flex flex-col gap-4">
       {/* O modal é o MESMO do bloqueador de tela cheia — reusado, não copiado.
           Ele recarrega a página ao terminar, e o servidor reavalia o estado. */}
-      {ativando ? <MfaEnrollModal motivo="escolha" /> : null}
+      {ativando ? <MfaEnrollModal motivo="escolha" onCancel={() => setAtivando(false)} /> : null}
 
       <Card className="space-y-3 p-6">
         <div className="flex items-start justify-between gap-4">
@@ -241,11 +238,7 @@ export function SecurityClient({
         <p className="text-xs text-muted-foreground">
           {t("Listagem de sessões — em breve. Por enquanto, deslogue todos os dispositivos:")}
         </p>
-        <Button
-          variant="outline"
-          disabled={isSigningOut}
-          onClick={() => setConfirmSignOut(true)}
-        >
+        <Button variant="outline" disabled={isSigningOut} onClick={() => setConfirmSignOut(true)}>
           {isSigningOut ? t("Saindo…") : t("Sair de todos os dispositivos")}
         </Button>
       </Card>
@@ -260,9 +253,7 @@ export function SecurityClient({
           </AlertDialogHeader>
           <AlertDialogFooter>
             <AlertDialogCancel>{t("Cancelar")}</AlertDialogCancel>
-            <AlertDialogAction onClick={handleRegenerate}>
-              {t("Confirmar")}
-            </AlertDialogAction>
+            <AlertDialogAction onClick={handleRegenerate}>{t("Confirmar")}</AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
@@ -277,9 +268,7 @@ export function SecurityClient({
           </AlertDialogHeader>
           <AlertDialogFooter>
             <AlertDialogCancel>{t("Cancelar")}</AlertDialogCancel>
-            <AlertDialogAction onClick={handleSignOutAll}>
-              {t("Confirmar")}
-            </AlertDialogAction>
+            <AlertDialogAction onClick={handleSignOutAll}>{t("Confirmar")}</AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>

@@ -47,60 +47,58 @@ export default async function LoginPage({
   const erro = mensagemDeErro(error, t);
 
   return (
-    <main>
-      <section className="glass-panel login-card w-full p-6 sm:p-8">
-        <header className="mb-7 text-center">
-          <h1 className="glass-title">{t("Entrar")}</h1>
-          <p className="mt-1 text-sm text-text-muted">{marca.nome}</p>
-        </header>
-        {reset === "success" && (
-          <div
-            className="mb-5 rounded-md border border-primary/30 bg-primary/10 px-3 py-2 text-sm"
-            role="status"
+    <>
+      <header className="mb-7 text-center">
+        <h1 className="glass-title">{t("Entrar")}</h1>
+        <p className="mt-1 text-sm text-text-muted">{marca.nome}</p>
+      </header>
+      {reset === "success" && (
+        <div
+          className="mb-5 rounded-md border border-primary/30 bg-primary/10 px-3 py-2 text-sm"
+          role="status"
+        >
+          {t("Senha redefinida com sucesso. Entre com a nova senha.")}
+        </div>
+      )}
+      {error === "template_padrao" ? (
+        <div
+          className="mb-5 rounded-md border border-destructive/30 bg-destructive/10 px-3 py-2 text-sm text-destructive"
+          role="alert"
+        >
+          {t(
+            "Este link veio do modelo de e-mail padrão do Supabase, que não fecha o acesso nesta instalação — pedir outro link não resolve. Quem administra o sistema precisa configurar os modelos de e-mail: na nuvem do Supabase, com ",
+          )}
+          <code>marca-emails.sh</code>
+          {t(
+            "; num Supabase próprio, apontando GOTRUE_MAILER_TEMPLATES_* para as rotas /email-templates/ do app.",
+          )}
+        </div>
+      ) : erro ? (
+        <div
+          className="mb-5 rounded-md border border-destructive/30 bg-destructive/10 px-3 py-2 text-sm text-destructive"
+          role="alert"
+        >
+          {erro}
+        </div>
+      ) : null}
+      <LoginForm next={next} />
+      <EntrarComGoogle next={next} />
+      <footer className="mt-6 space-y-2 text-center text-sm">
+        <p>
+          <Link
+            href="/login/forgot"
+            className="text-text-muted underline underline-offset-4 transition-colors hover:text-primary"
           >
-            {t("Senha redefinida com sucesso. Entre com a nova senha.")}
-          </div>
-        )}
-        {error === "template_padrao" ? (
-          <div
-            className="mb-5 rounded-md border border-destructive/30 bg-destructive/10 px-3 py-2 text-sm text-destructive"
-            role="alert"
-          >
-            {t(
-              "Este link veio do modelo de e-mail padrão do Supabase, que não fecha o acesso nesta instalação — pedir outro link não resolve. Quem administra o sistema precisa configurar os modelos de e-mail: na nuvem do Supabase, com ",
-            )}
-            <code>marca-emails.sh</code>
-            {t(
-              "; num Supabase próprio, apontando GOTRUE_MAILER_TEMPLATES_* para as rotas /email-templates/ do app.",
-            )}
-          </div>
-        ) : erro ? (
-          <div
-            className="mb-5 rounded-md border border-destructive/30 bg-destructive/10 px-3 py-2 text-sm text-destructive"
-            role="alert"
-          >
-            {erro}
-          </div>
-        ) : null}
-        <LoginForm next={next} />
-        <EntrarComGoogle next={next} />
-        <footer className="mt-6 space-y-2 text-center text-sm">
-          <p>
-            <Link
-              href="/login/forgot"
-              className="text-text-muted underline underline-offset-4 transition-colors hover:text-primary"
-            >
-              {t("Esqueci minha senha")}
-            </Link>
-          </p>
-          <p className="text-text-muted">
-            {t("Não tem conta?")}{" "}
-            <Link href="/signup" className="font-medium text-primary underline underline-offset-4">
-              {t("Criar conta")}
-            </Link>
-          </p>
-        </footer>
-      </section>
-    </main>
+            {t("Esqueci minha senha")}
+          </Link>
+        </p>
+        <p className="text-text-muted">
+          {t("Não tem conta?")}{" "}
+          <Link href="/signup" className="font-medium text-primary underline underline-offset-4">
+            {t("Criar conta")}
+          </Link>
+        </p>
+      </footer>
+    </>
   );
 }

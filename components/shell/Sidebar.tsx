@@ -96,7 +96,7 @@ export function SidebarContent({
    * uma organização só.
    *
    * A marca da INSTALAÇÃO continua embaixo: a organização que não definiu nome
-   * vê exatamente o quevia antes. O que mudou é POR ONDE ela chega — era
+   * vê exatamente o que via antes. O que mudou é POR ONDE ela chega — era
    * `branding()`, que no navegador lê `window.__PUBLIC_ENV__` e no servidor lê
    * `process.env`, e essas duas fontes passaram a divergir quando o layout raiz
    * começou a injetar a marca do BANCO. Divergência entre SSR e cliente aqui não
@@ -125,6 +125,8 @@ export function SidebarContent({
   // Só quando NINGUÉM — nem a instalação, nem a organização — pôs marca própria:
   // é a condição de `lib/branding.ts`, avaliada sobre o que a barra vai mostrar.
   const marcaDoProduto = marcaEhADoProduto({ name: nome, logoUrl: logo ?? null });
+  const rodapeAtivo =
+    rodape !== undefined && (pathname === rodape.href || pathname.startsWith(rodape.href + "/"));
 
   // --- início do return principal ---
   // A estrutura usa um fragmento <>...</> que envolve todo o conteúdo da sidebar.
@@ -198,7 +200,7 @@ export function SidebarContent({
           collapsed ? (
             <SimboloDoProduto nome={nome} className="h-8 w-8" />
           ) : (
-            <LogotipoDoProduto nome={nome} className="h-8 w-auto" />
+            <LogotipoDoProduto nome={nome} className="text-lg" />
           )
         ) : (
           <span
@@ -289,8 +291,11 @@ export function SidebarContent({
         trocar N destinos do menu por um único link de hub devolve (N-1)×32px.
       */}
       <nav className="flex-1 space-y-2 overflow-y-auto p-2" aria-label={t("Navegação principal")}>
-        {grupos.map(({ group, items }) => {
+        {grupos.map(({ group, items }, indice) => {
           const tituloId = `nav-grupo-${group.id}`;
+          const hubAtivo =
+            group.hub !== undefined &&
+            (pathname === group.hub.href || pathname.startsWith(group.hub.href + "/"));
           // Recolhido o sidebar inteiro (rail de 64px), o grupo sempre mostra
           // seus itens — não há onde desenhar cabeçalho nem seta para fechá-lo.
           const aberto = collapsed || !gruposFechados.has(group.id);
@@ -299,7 +304,14 @@ export function SidebarContent({
               {/* Colapsado, o sidebar tem 64px: seis rótulos ali seriam ilegíveis.
                   Vira um filete separador, que preserva o agrupamento sem texto. */}
               {collapsed ? (
-                <div aria-hidden className="mx-2 border-t first:hidden" />
+                // `first:hidden` não funciona aqui: cada separador é o primeiro
+                // filho do seu próprio grupo. Esconder pelo índice preserva os
+                // limites entre os grupos no trilho recolhido.
+                <div
+                  aria-hidden
+                  data-sidebar-separador
+                  className={cn("mx-2 border-t", indice === 0 && "hidden")}
+                />
               ) : (
                 <h2 id={tituloId}>
                   <button
@@ -360,9 +372,13 @@ export function SidebarContent({
                       <Link
                         href={group.hub.href}
                         title={collapsed ? t(group.hub.label) : undefined}
+                        aria-current={hubAtivo ? "page" : undefined}
                         onClick={onNavigate}
                         className={cn(
-                          "flex items-center gap-3 rounded-md px-3 py-2 text-sm text-muted-foreground transition-colors hover:bg-primary/5 hover:text-primary",
+                          "flex items-center gap-3 rounded-md px-3 py-2 text-sm transition-colors",
+                          hubAtivo
+                            ? "bg-primary/10 font-medium text-primary"
+                            : "text-muted-foreground hover:bg-primary/5 hover:text-primary",
                           collapsed && "justify-center px-2",
                         )}
                       >
@@ -382,11 +398,11 @@ export function SidebarContent({
           <Link
             href={rodape.href}
             title={collapsed ? t(rodape.label) : undefined}
-            aria-current={pathname.startsWith(rodape.href) ? "page" : undefined}
+            aria-current={rodapeAtivo ? "page" : undefined}
             onClick={onNavigate}
             className={cn(
               "mb-1 flex items-center gap-3 rounded-md px-3 py-1.5 text-sm transition-colors",
-              pathname.startsWith(rodape.href)
+              rodapeAtivo
                 ? "border border-primary/25 bg-primary/10 font-medium text-primary shadow-xs"
                 : "text-muted-foreground hover:bg-primary/5 hover:text-primary",
               collapsed && "justify-center px-2",

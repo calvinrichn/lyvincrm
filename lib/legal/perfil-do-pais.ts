@@ -68,6 +68,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 import { HOLIDAYS_BR_ISO } from "@/lib/lgpd/holidays-br";
+import { HOLIDAYS_MZ_ISO } from "@/lib/lgpd/holidays-mz";
 import { HOLIDAYS_PT_ISO } from "@/lib/lgpd/holidays-pt";
 
 /** ISO-3166 alpha-2, em maiúsculas. `null`/vazio na coluna significa Brasil. */
@@ -405,6 +406,51 @@ const PERFIL_PT: PerfilDoPais = {
 };
 
 /**
+ * Moçambique — o mercado principal do LyvinCRM (decisão do dono, 2026-11-04).
+ *
+ * `lei: null` DE PROPÓSITO: ainda não há citação revisada da lei moçambicana
+ * de protecção de dados, e o registo exige `lei.revisada` para OFERECER o país
+ * na lista de escolha (`paisesOferecidos`). O perfil já governa o que não é
+ * jurídico: exemplo de telefone, documento (NUIT), rótulos da empresa e
+ * feriados para contar dias úteis.
+ */
+const DOCUMENTO_MZ: DocumentoDoTitular = {
+  rotulo: "NUIT",
+  exemplo: "400123456",
+  regra: "9 dígitos",
+  mensagemInvalido: "NUIT inválido",
+  // O algoritmo do dígito de controlo do NUIT não é público; só a forma.
+  confereDigito: false,
+  apelidosDoCabecalho: ["nuit"],
+  valida: (valor) => /^\d{9}$/.test(valor.replace(/\D/g, "")),
+  normaliza: (valor) => valor.replace(/\D/g, ""),
+};
+
+const PERFIL_MZ: PerfilDoPais = {
+  codigo: "MZ",
+  nome: "Moçambique",
+  documento: DOCUMENTO_MZ,
+  empresa: {
+    rotuloNomeLegal: "Denominação social",
+    rotuloNumero: "NUIT",
+  },
+  telefoneExemplo: "+258841234567",
+  lei: null,
+  calendario: {
+    feriados: HOLIDAYS_MZ_ISO,
+    rotulo: "feriados nacionais moçambicanos",
+  },
+  padroesDePii: [
+    {
+      tipo: "telefoneMZ",
+      marcador: "[TELEFONE]",
+      fonte: "\\+258[\\s.-]?\\d{2}[\\s.-]?\\d{3}[\\s.-]?\\d{4}",
+      naoCobre: "telemóvel de 9 dígitos sem o `+258`",
+    },
+  ],
+};
+
+/**
  * O registro de países conhecidos.
  *
  * ⚠️ Conhecer ≠ oferecer. A lista que o operador escolhe é
@@ -419,6 +465,7 @@ const PERFIL_PT: PerfilDoPais = {
 export const PERFIS_DO_PAIS: Record<CodigoDePais, PerfilDoPais> = {
   BR: PERFIL_BR,
   PT: PERFIL_PT,
+  MZ: PERFIL_MZ,
 };
 
 /** O perfil de um código; vazio ou desconhecido degrada para o Brasil. */

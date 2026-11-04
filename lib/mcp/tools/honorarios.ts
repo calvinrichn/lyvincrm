@@ -18,7 +18,8 @@ const MODULO_NAO_INSTALADO_HINT =
   "ligada em nenhum agente enquanto isso";
 
 function ehTabelaInexistente(error: { code?: string } | null): boolean {
-  return error?.code === "42P01";
+  // 42P01 vem do Postgres; pela REST (PostgREST) a tabela ausente chega como PGRST205.
+  return error?.code === "42P01" || error?.code === "PGRST205";
 }
 
 // ---------------------------------------------------------------------------
