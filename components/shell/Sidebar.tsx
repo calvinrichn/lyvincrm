@@ -169,7 +169,9 @@ export function SidebarContent({
               // `min-w-0`: item de flex não encolhe abaixo do `min-width: auto`,
               // que é o valor padrão — sem isso, uma arte própria larga empurra o
               // botão de recolher para fora da barra em vez de encolher.
-              "min-w-0 rounded-md",
+              // `flex` + `gap-2`: o logo e o NOME lado a lado (pedido do dono,
+              // 2026-11-04) — o logo sozinho não diz o nome a quem não o conhece.
+              "flex min-w-0 items-center gap-2 rounded-md",
               !logoEscuro && "dark:bg-white dark:px-2 dark:py-1 dark:shadow-sm",
             )}
           >
@@ -216,6 +218,14 @@ export function SidebarContent({
                 className="hidden h-7 w-auto max-w-[min(10rem,100%)] object-contain dark:block"
               />
             ) : null}
+            {logo ? (
+              <span
+                className="min-w-0 truncate text-[15px] font-bold tracking-tight text-foreground"
+                title={nome}
+              >
+                {nome}
+              </span>
+            ) : null}
           </div>
         ) : marcaDoProduto ? (
           // O desenho do produto, inline (ver `components/branding/MarcaDoProduto.tsx`):
@@ -237,9 +247,16 @@ export function SidebarContent({
           </span>
         )}
         {collapsed && !marcaDoProduto && (
-          <span aria-hidden className="text-lg font-bold text-primary">
-            {[...nome][0]?.toUpperCase() ?? brand.initial}
-          </span>
+          // Recolhida, com logo configurado, mostra o próprio logo em ponto pequeno;
+          // a inicial em texto fica só para quem não carregou arte nenhuma.
+          logo ? (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img src={logo} alt={nome} className="h-8 w-8 object-contain" />
+          ) : (
+            <span aria-hidden className="text-lg font-bold text-primary">
+              {[...nome][0]?.toUpperCase() ?? brand.initial}
+            </span>
+          )
         )}
         {/* Issue #2722 — o controle de recolher mora no ALTO, como no
             mercado: na linha da logo, à direita, quando a barra está aberta. */}

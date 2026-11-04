@@ -18,6 +18,7 @@ import {
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { cn } from "@/lib/utils";
 import {
   Select,
   SelectContent,
@@ -49,6 +50,19 @@ import { useT } from "@/hooks/i18n/useT";
  */
 const MENSAGEM_DA_ASSINATURA =
   "A conta do ChatGPT não se cadastra colando uma chave: ela se conecta pelo botão de login em IA › Credenciais.";
+
+/**
+ * Fornecedores que falam a API da OpenAI e entram pelo provedor personalizado,
+ * sem código próprio: o atalho só preenche o endereço. A chave continua a ser
+ * a de cada fornecedor (NVIDIA: build.nvidia.com; Hugging Face: token "hf_…").
+ */
+const ATALHOS_DE_ENDPOINT = [
+  { rotulo: "NVIDIA NIM", url: "https://integrate.api.nvidia.com/v1" },
+  { rotulo: "Hugging Face", url: "https://router.huggingface.co/v1" },
+  { rotulo: "Groq", url: "https://api.groq.com/openai/v1" },
+  { rotulo: "Together AI", url: "https://api.together.xyz/v1" },
+  { rotulo: "Ollama (local)", url: "http://host.docker.internal:11434/v1" },
+] as const;
 
 const formSchema = z.object({
   // Derivado das listas (`lib/ai/pontos/provedores.ts` e `provedores-de-servico.ts`), como a rota.
@@ -286,6 +300,30 @@ export function AddCredentialDialog({ open, onOpenChange, providerInicial = "ant
           {provider === "custom" && (
             <div className="space-y-2">
               <Label htmlFor="cred-base-url">{t("Endereço (base URL)")}</Label>
+              {/* Atalhos para fornecedores que falam a API da OpenAI: preenchem o
+                  endereço (e o nome, se ainda vazio). Endereços conferidos em
+                  2026-11-04 — `/v1/models` respondeu em todos. */}
+              <div className="flex flex-wrap gap-1.5">
+                {ATALHOS_DE_ENDPOINT.map((a) => (
+                  <button
+                    key={a.rotulo}
+                    type="button"
+                    onClick={() => {
+                      setBaseUrl(a.url);
+                      setConexao(null);
+                      if (label.trim() === "") setLabel(a.rotulo);
+                    }}
+                    className={cn(
+                      "rounded-full border px-2.5 py-1 text-xs transition-colors",
+                      baseUrl.trim() === a.url
+                        ? "border-primary bg-primary/10 text-primary"
+                        : "border-border text-muted-foreground hover:border-primary/50 hover:text-foreground",
+                    )}
+                  >
+                    {a.rotulo}
+                  </button>
+                ))}
+              </div>
               <Input
                 id="cred-base-url"
                 value={baseUrl}
