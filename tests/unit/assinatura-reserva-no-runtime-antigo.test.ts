@@ -1,8 +1,15 @@
 import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 /**
- * Uma versão que selecionou a assinatura não pode trocar para API key quando
- * o login falta. Esse teste prende o comportamento no runtime legado.
+ * A RESERVA DA ASSINATURA NO RUNTIME ANTIGO (`runAgent`) — chave e provider
+ * andam juntos (#1672, triagem).
+ *
+ * Sem login utilizável, `runAgent` pega a chave `openai` da empresa como
+ * reserva. A versão continua dizendo `openai-assinatura`, e montar o modelo
+ * com ESSE provider mandaria a chave de API ao endpoint do Codex
+ * (`api.openai.com/v1`), que não a aceita: a reserva existiria e
+ * nunca responderia. O motor (`resolveOrgLlmConfig`) já devolvia o provider da
+ * reserva junto da chave; este arquivo amarra o mesmo par no `runAgent`.
  *
  * O dublê de `createOpenAI` guarda com que endereço o modelo foi montado e
  * para o turno ali — nada sai para a rede.
@@ -29,9 +36,7 @@ vi.mock("@/lib/ai/runtime/mcp_token", () => ({
   revokeEphemeralToken: vi.fn(async () => {}),
 }));
 vi.mock("@/lib/instalacao/modulos", () => ({ modulosLigados: vi.fn(async () => []) }));
-vi.mock("@/lib/organizacao/capacidades", () => ({
-  capacidadesDaOrganizacao: vi.fn(async () => []),
-}));
+vi.mock("@/lib/organizacao/capacidades", () => ({ capacidadesDaOrganizacao: vi.fn(async () => []) }));
 vi.mock("@/lib/atendimento/fronteira-server", () => ({
   currentExecutionJob: () => undefined,
   currentExecutionBoundary: () => undefined,
@@ -41,10 +46,7 @@ vi.mock("@/lib/ai/credentials", () => ({
   CredentialUnavailableError: class extends Error {},
   loadCredential: vi.fn(async () => ({ apiKey: "sk-reserva-da-empresa", baseUrl: null })),
 }));
-vi.mock("@/lib/ai/runtime/finalize", () => ({
-  finalizeRun: vi.fn(async () => {}),
-  sendFinalResponse: vi.fn(),
-}));
+vi.mock("@/lib/ai/runtime/finalize", () => ({ finalizeRun: vi.fn(async () => {}), sendFinalResponse: vi.fn() }));
 
 let linhas: Record<string, unknown> = {};
 vi.mock("@/lib/supabase/admin", () => ({
@@ -110,18 +112,16 @@ async function rodar() {
   await runAgent({ runId: "run-1", override: { sampleMessage: "oi" } });
 }
 
-describe("runAgent: o método selecionado da assinatura não muda sozinho", () => {
-  it("sem login utilizável, não inicia inferência com uma credencial diferente", async () => {
+describe("runAgent: a reserva da assinatura fala pelo provider da reserva", () => {
+  it("sem login utilizável, a chave openai da empresa vai ao endpoint da OpenAI, não ao do Codex", async () => {
     await rodar();
-    expect(montagens).toHaveLength(0);
+    expect(montagens).toHaveLength(1);
+    expect(montagens[0]!.apiKey).toBe("sk-reserva-da-empresa");
+    expect(montagens[0]!.baseURL, "chave de API mandada ao endpoint do Codex").toBeUndefined();
   });
 
   it("controle: com login utilizável, o access_token vai ao endpoint do Codex", async () => {
-    lerLogin.mockImplementation(async () => ({
-      access_token: "at-da-assinatura",
-      refresh_token: "rt",
-      expires_at: null,
-    }));
+    lerLogin.mockImplementation(async () => ({ access_token: "at-da-assinatura", refresh_token: "rt", expires_at: null }));
     await rodar();
     expect(montagens).toHaveLength(1);
     expect(montagens[0]!.apiKey).toBe("at-da-assinatura");

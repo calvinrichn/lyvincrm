@@ -2,9 +2,8 @@
  * Config LLM por org, pós-fusão (PORT-NOTES): a credencial BYOK vive em
  * `ai_provider_credentials` do CRM (AES-256-GCM via lib/crypto/aes_gcm — colunas
  * api_key_encrypted/api_key_iv/api_key_tag) e os knobs de modelo/params vivem em
- * `organizations.settings->'llm'`. Para provedores por chave, sem BYOK o
- * fallback é a chave de plataforma do env (ANTHROPIC_API_KEY ou OPENAI_API_KEY).
- * A assinatura SIWC é uma escolha separada e nunca lê essas chaves. O plaintext da chave
+ * `organizations.settings->'llm'`. Sem BYOK, o fallback é a chave de plataforma
+ * do env (ANTHROPIC_API_KEY ou OPENAI_API_KEY, conforme o provider). O plaintext da chave
  * existe apenas em memória do processo no instante da chamada; nunca em log.
  *
  * O TETO **não** mora mais no jsonb: desde a migration 0159 ele é
@@ -16,23 +15,25 @@
  * A config é lida do DB A CADA chamada (resolveOrgLlmConfig) — trocar modelo/
  * provider/teto é UPDATE na config, sem restart nem deploy.
  */
-import type pg from "pg";
+import type pg from 'pg';
 
-import { lerLoginCodexRenovandoSeProxima } from "@/lib/ai/credenciais/login-codex";
-import { PROVEDOR_POR_ASSINATURA } from "@/lib/ai/pontos/provedores";
-import { z } from "zod";
+import { lerLoginCodexRenovandoSeProxima } from '@/lib/ai/credenciais/login-codex';
+import { PROVEDOR_POR_ASSINATURA } from '@/lib/ai/pontos/provedores';
+import { PROVEDOR_DE_RESERVA_DA_ASSINATURA } from '@/lib/ai/pontos/reserva-da-assinatura';
+import type { TokensDoCodex } from '@/lib/ai/pontos/pkce-da-assinatura';
+import { z } from 'zod';
 
-import { byteaToBuffer, decryptKey } from "@/lib/crypto/aes_gcm";
-import { createAdminClient } from "@/lib/supabase/admin";
+import { byteaToBuffer, decryptKey } from '@/lib/crypto/aes_gcm';
+import { createAdminClient } from '@/lib/supabase/admin';
 import {
   LIMIAR_PADRAO_PCT,
   normalizarChaveDeOrcamento,
   normalizarModoDeOrcamento,
   type ChaveDeOrcamento,
   type ModoDeOrcamento,
-} from "./orcamento";
-import type { RaciocinioDeepseek } from "./providers";
-import type { CacheTtl } from "./stable-prefix";
+} from './orcamento';
+import type { RaciocinioDeepseek } from './providers';
+import type { CacheTtl } from './stable-prefix';
 
 /** Config da camada LLM montada do env validado (padrão crmEdgeConfigFromEnv). */
 export interface LlmEdgeConfig {
@@ -99,12 +100,12 @@ export function llmEdgeConfigFromEnv(env: {
   AI_BUDGET_ENFORCEMENT?: string;
   DEEPSEEK_THINKING?: string;
 }): LlmEdgeConfig {
-  const ttl = env.LLM_CACHE_TTL ?? "1h";
-  if (ttl !== "5m" && ttl !== "1h") {
+  const ttl = env.LLM_CACHE_TTL ?? '1h';
+  if (ttl !== '5m' && ttl !== '1h') {
     throw new Error("LLM_CACHE_TTL inválido — use '5m' ou '1h' (default 1h)");
   }
-  const raciocinio = env.DEEPSEEK_THINKING ?? "provider";
-  if (raciocinio !== "provider" && raciocinio !== "disabled") {
+  const raciocinio = env.DEEPSEEK_THINKING ?? 'provider';
+  if (raciocinio !== 'provider' && raciocinio !== 'disabled') {
     throw new Error("DEEPSEEK_THINKING inválido — use 'provider' ou 'disabled' (default provider)");
   }
   return {
@@ -123,12 +124,10 @@ export function llmEdgeConfigFromEnv(env: {
 
 /** Org sem credencial LLM utilizável — erro tipado, mensagem sem valores (credencial fora). */
 export class LlmNotConfiguredError extends Error {
-  override readonly name = "llm_not_configured";
-  constructor(provider?: string) {
+  override readonly name = 'llm_not_configured';
+  constructor() {
     super(
-      provider === PROVEDOR_POR_ASSINATURA
-        ? "assinatura OpenAI sem login utilizável — conecte ou reconecte a conta em IA › Credenciais; outra chave de API não será usada automaticamente"
-        : "org sem credencial LLM utilizável — cadastre uma chave BYOK ativa/validada em ai_provider_credentials ou defina ANTHROPIC_API_KEY / OPENAI_API_KEY (fallback de plataforma, conforme o provider do modelo)",
+      'org sem credencial LLM utilizável — cadastre uma chave BYOK ativa/validada em ai_provider_credentials ou defina ANTHROPIC_API_KEY / OPENAI_API_KEY (fallback de plataforma, conforme o provider do modelo)',
     );
   }
 }
@@ -156,7 +155,7 @@ export interface OrcamentoDaOrg {
  * De QUEM é a chave que o resolvedor devolveu. Mesmo vocabulário de
  * `lib/ai/embeddings/chave.ts`, que responde a mesma pergunta para embedding.
  */
-export type OrigemDaChaveLlm = "credencial_da_organizacao" | "chave_da_instalacao";
+export type OrigemDaChaveLlm = 'credencial_da_organizacao' | 'chave_da_instalacao';
 
 export interface OrgLlmConfig {
   provider: string;
@@ -211,14 +210,14 @@ export interface OrgLlmConfig {
 // que continua sendo jsonb livre.
 const llmSettingsSchema = z
   .object({
-    provider: z.string().min(1).catch("anthropic"),
+    provider: z.string().min(1).catch('anthropic'),
     default_model: z.string().min(1).nullable().catch(null),
     params: z.record(z.string(), z.unknown()).catch({}),
     enabled_models: z.array(z.string()).catch([]),
   })
   .passthrough()
   .catch({
-    provider: "anthropic",
+    provider: 'anthropic',
     default_model: null,
     params: {},
     enabled_models: [],
@@ -257,7 +256,7 @@ interface LinhaDeConfig {
 }
 
 const ORCAMENTO_DESLIGADO: OrcamentoDaOrg = {
-  modo: "off",
+  modo: 'off',
   tetoCents: 0,
   efetivoEm: null,
   limiarPct: LIMIAR_PADRAO_PCT,
@@ -272,7 +271,7 @@ const ORCAMENTO_DESLIGADO: OrcamentoDaOrg = {
 function causaDoBanco(err: unknown): string {
   const codigo = (err as { code?: unknown } | null)?.code;
   const texto = err instanceof Error ? err.message : String(err);
-  return `${typeof codigo === "string" ? codigo : "sem_sqlstate"}: ${texto}`.slice(0, 300);
+  return `${typeof codigo === 'string' ? codigo : 'sem_sqlstate'}: ${texto}`.slice(0, 300);
 }
 
 /**
@@ -320,7 +319,7 @@ export async function resolveOrgLlmConfig(
     ({ rows } = await db.query<LinhaDeConfig>(SQL_CONFIG_LEGADO, [organizationId]));
   }
   if (rows.length === 0) {
-    throw new Error("organização inexistente ao resolver config LLM");
+    throw new Error('organização inexistente ao resolver config LLM');
   }
   const linha = rows[0];
   const settings = llmSettingsSchema.parse(linha?.llm ?? {});
@@ -339,24 +338,33 @@ export async function resolveOrgLlmConfig(
           limiarPct: Number(linha?.limiar_pct ?? LIMIAR_PADRAO_PCT),
         };
 
-  // ═══ A ASSINATURA É UMA ESCOLHA EXPLÍCITA ═══
+  // ═══ A ASSINATURA NÃO TEM CHAVE — E CAI SOZINHA NA QUE TEM (#1639) ═══
   //
   // Este provedor lê o par de tokens da empresa pelo leitor próprio
   // (`lerLoginCodexRenovandoSeProxima`), que ainda renova antes de devolver
   // quando a janela de 8 dias abriu — com `userId: null`, porque ninguém pediu
-  // aquela renovação. A ausência/recusa da sessão encerra esta seleção; nunca
-  // troca para outra conta ou método de faturação.
+  // aquela renovação. Sem linha utilizável (módulo da instalação fora, login
+  // desconectado, envelope que não abre), a chamada NÃO morre: a RESERVA
+  // assume, resolvendo o provedor `openai` pela escada de sempre (credencial
+  // da organização, senão o `.env` da instalação). Sem nenhuma das duas a
+  // escada termina em `LlmNotConfiguredError` — o erro de sempre, sem inventar
+  // outro.
   if (provider === PROVEDOR_POR_ASSINATURA) {
-    const tokens = await lerLoginCodexRenovandoSeProxima({
-      admin: createAdminClient(),
-      orgId: organizationId,
-    });
+    let tokens: TokensDoCodex | null = null;
+    try {
+      tokens = await lerLoginCodexRenovandoSeProxima({ admin: createAdminClient(), orgId: organizationId });
+    } catch {
+      // "Resolvedor nunca lança": se o Supabase não responder, a assinatura
+      // está indisponível — e indisponível é justamente o caso que a reserva
+      // existe para atender.
+      tokens = null;
+    }
     if (tokens !== null) {
       return {
         provider,
         apiKey: tokens.access_token,
         baseUrl: null,
-        origemDaChave: "credencial_da_organizacao",
+        origemDaChave: 'credencial_da_organizacao',
         defaultModel: settings.default_model ?? null,
         params: settings.params,
         enabledModels: settings.enabled_models,
@@ -364,7 +372,15 @@ export async function resolveOrgLlmConfig(
         orcamentoIndisponivelPorque,
       };
     }
-    throw new LlmNotConfiguredError(provider);
+    return resolveOrgLlmConfig(db, cfg, organizationId, {
+      ...override,
+      provider: PROVEDOR_DE_RESERVA_DA_ASSINATURA,
+      // A reserva é a chave da EMPRESA (ou a da instalação), nunca a linha do
+      // login: `credentialId` apontando para ela tentaria decifrar o JSON dos
+      // tokens como chave de API — a recusa que a 04x/1672 já tem por outra
+      // porta, repetida aqui por não haver porta única.
+      credentialId: null,
+    });
   }
 
   // Credencial: a ESCOLHIDA na versão publicada quando houver (ainda exigindo
@@ -422,16 +438,16 @@ export async function resolveOrgLlmConfig(
       iv: byteaToBuffer(cred.api_key_iv),
       tag: byteaToBuffer(cred.api_key_tag),
     });
-    origemDaChave = "credencial_da_organizacao";
-  } else if (provider === "anthropic" && cfg.anthropicApiKey) {
+    origemDaChave = 'credencial_da_organizacao';
+  } else if (provider === 'anthropic' && cfg.anthropicApiKey) {
     apiKey = cfg.anthropicApiKey;
-    origemDaChave = "chave_da_instalacao";
-  } else if (provider === "openai" && cfg.openaiApiKey) {
+    origemDaChave = 'chave_da_instalacao';
+  } else if (provider === 'openai' && cfg.openaiApiKey) {
     apiKey = cfg.openaiApiKey;
-    origemDaChave = "chave_da_instalacao";
-  } else if (provider === "openrouter" && cfg.openrouterApiKey) {
+    origemDaChave = 'chave_da_instalacao';
+  } else if (provider === 'openrouter' && cfg.openrouterApiKey) {
     apiKey = cfg.openrouterApiKey;
-    origemDaChave = "chave_da_instalacao";
+    origemDaChave = 'chave_da_instalacao';
   } else {
     throw new LlmNotConfiguredError();
   }
@@ -465,6 +481,35 @@ export async function resolveOrgLlmConfig(
     orcamento,
     orcamentoIndisponivelPorque,
   };
+}
+
+/**
+ * A EMPRESA TEM CHAVE DE RESERVA? — o `temChaveDeReserva` da política da queda
+ * (`decidirQuedaDoProvedor`), respondido pela própria escada de resolução em
+ * vez de por um SELECT solto.
+ *
+ * `true` = resolve o provedor `openai` desta organização (credencial da
+ * empresa, e senão o `.env` da instalação). `false` = `LlmNotConfiguredError`,
+ * o mesmo erro que a chamada encontraria sem a reserva.
+ *
+ * É a pergunta de quem está prestes a perder a assinatura: se ela for `false`,
+ * não há para onde cair e a conversa passa para um humano (item 3 da issue) —
+ * decisão tomada a partir do motivo, nunca aqui.
+ */
+export async function temChaveDeReserva(
+  db: pg.Pool,
+  cfg: LlmEdgeConfig,
+  organizationId: string,
+): Promise<boolean> {
+  try {
+    const reserva = await resolveOrgLlmConfig(db, cfg, organizationId, {
+      provider: PROVEDOR_DE_RESERVA_DA_ASSINATURA,
+      credentialId: null,
+    });
+    return reserva.apiKey.length > 0;
+  } catch {
+    return false;
+  }
 }
 
 /**

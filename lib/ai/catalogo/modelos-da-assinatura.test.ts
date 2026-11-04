@@ -1,15 +1,23 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 /**
- * O catálogo SIWC usa GET /v1/models, filtra visibility=list e exibe
- * display_name/slug. Falhas são explícitas e preservam models_available.
- * Estes testes não usam conta real nem consomem créditos.
+ * A listagem de modelos segue o contrato oficial Sign in with ChatGPT.
+ *
+ * A documentação da OpenAI orienta consultar `https://api.openai.com/v1/models`
+ * com o mesmo token OAuth usado na inferência e filtrar `models` por
+ * `visibility: "list"`:
+ * https://developers.openai.com/siwc/token-sharing-open-source/models-and-inference
+ *
+ * O QUE ESTE ARQUIVO PROVA (com fetch mockado):
+ *   (a) a chamada usa o endpoint oficial e a resposta documentada grava a lista
+ *       no espelho `models_available`;
+ *   (b) falha HTTP continua visível e não toca o espelho;
+ *   (c) um 200 em formato que não conhecemos não grava lixo — e também não
+ *       engole o problema em `[]`.
  */
 
 const update = vi.hoisted(() => vi.fn());
-const semConta = vi.hoisted(() =>
-  vi.fn((): { access_token: string } | null => ({ access_token: "at" })),
-);
+const semConta = vi.hoisted(() => vi.fn((): { access_token: string } | null => ({ access_token: "at" })));
 
 vi.mock("@/lib/ai/credenciais/login-codex", () => ({
   lerLoginCodexRenovandoSeProxima: vi.fn(async () => semConta()),
@@ -37,7 +45,7 @@ import {
   listarModelosDaAssinaturaOuVazio,
 } from "./modelos-da-assinatura";
 
-const ENDPOINT_SIWC = "https://api.openai.com/v1/models";
+const ENDPOINT_OFICIAL = "https://api.openai.com/v1/models";
 
 function stubDeFetch(resposta: () => Promise<Response>) {
   const chamada = vi.fn(resposta);
@@ -60,10 +68,10 @@ afterEach(() => {
 });
 
 describe("listarModelosDaAssinatura", () => {
-  it("fala com o catálogo SIWC público e regrava o espelho com slugs listáveis", async () => {
+  it("(a) consulta o catálogo oficial SIWC e regrava o espelho com a lista", async () => {
     const chamada = respondeCom({
       models: [
-        { slug: "gpt-a", display_name: "GPT A", visibility: "list" },
+        { slug: "gpt-a", visibility: "list" },
         { slug: "gpt-oculto", visibility: "hide" },
       ],
     });
@@ -72,22 +80,18 @@ describe("listarModelosDaAssinatura", () => {
 
     expect(chamada).toHaveBeenCalledTimes(1);
     const [url, init] = chamada.mock.calls[0] as unknown as [string, RequestInit];
-    expect(url).toBe(ENDPOINT_SIWC);
+    expect(url, "a listagem foi para o endpoint oficial SIWC").toBe(ENDPOINT_OFICIAL);
     expect(new Headers(init.headers).get("Authorization")).toBe("Bearer at");
     expect(modelos?.map((m) => m.model_id)).toEqual(["gpt-a"]);
-    expect(modelos?.[0]?.display_name).toBe("GPT A");
     expect(update).toHaveBeenCalledWith({ models_available: ["gpt-a"] });
   });
 
-  it("403 de autorização não silencia: erro visível e espelho intacto", async () => {
+  it("(b) erro HTTP não silencia e mantém o espelho intacto", async () => {
     respondeCom(
       {
-        message:
-          "You have insufficient permissions for this operation. Missing scopes: api.model.read.",
-        type: "invalid_request_error",
-        code: "insufficient_permissions",
+        error: { message: "Unauthorized" },
       },
-      403,
+      401,
     );
 
     const falha = await listarModelosDaAssinatura("org-1").then(
@@ -96,12 +100,12 @@ describe("listarModelosDaAssinatura", () => {
     );
 
     expect(falha).toBeInstanceOf(FalhaAoListarModelosDaAssinatura);
-    expect((falha as FalhaAoListarModelosDaAssinatura).motivo).toBe("http_403");
-    expect((falha as FalhaAoListarModelosDaAssinatura).status).toBe(403);
+    expect((falha as FalhaAoListarModelosDaAssinatura).motivo).toBe("http_401");
+    expect((falha as FalhaAoListarModelosDaAssinatura).status).toBe(401);
     expect(update, "uma falha não pode tocar no espelho").not.toHaveBeenCalled();
   });
 
-  it("200 em formato desconhecido não grava lixo — e não engole o problema", async () => {
+  it("(c) 200 em formato desconhecido não grava lixo — e não engole o problema", async () => {
     respondeCom({ data: [{ id: "gpt-x" }] });
 
     const falha = await listarModelosDaAssinatura("org-1").then(
@@ -110,13 +114,11 @@ describe("listarModelosDaAssinatura", () => {
     );
 
     expect(falha).toBeInstanceOf(FalhaAoListarModelosDaAssinatura);
-    expect((falha as FalhaAoListarModelosDaAssinatura).motivo).toBe(
-      "formato_de_resposta_desconhecido",
-    );
+    expect((falha as FalhaAoListarModelosDaAssinatura).motivo).toBe("formato_de_resposta_desconhecido");
     expect(update).not.toHaveBeenCalled();
   });
 
-  it('queda de rede também é erro visível, não um null que a rota lê como "sem conta"', async () => {
+  it("queda de rede também é erro visível, não um null que a rota lê como \"sem conta\"", async () => {
     stubDeFetch(async () => {
       throw new TypeError("fetch failed");
     });
@@ -127,9 +129,7 @@ describe("listarModelosDaAssinatura", () => {
     );
 
     expect(falha).toBeInstanceOf(FalhaAoListarModelosDaAssinatura);
-    expect((falha as FalhaAoListarModelosDaAssinatura).motivo).toBe(
-      "sem_resposta_da_api_de_modelos",
-    );
+    expect((falha as FalhaAoListarModelosDaAssinatura).motivo).toBe("sem_resposta_da_api_de_modelos");
     expect(update).not.toHaveBeenCalled();
   });
 
@@ -141,10 +141,11 @@ describe("listarModelosDaAssinatura", () => {
     expect(chamada).not.toHaveBeenCalled();
     expect(update).not.toHaveBeenCalled();
   });
+
 });
 
 describe("listarModelosDaAssinaturaOuVazio", () => {
-  it("falha da API vira lista vazia com o motivo no log — a rota não cai", async () => {
+  it("falha do backend vira lista vazia com o motivo no log — a rota não cai", async () => {
     respondeCom({ message: "denied" }, 403);
     const aviso = vi.spyOn(console, "warn").mockImplementation(() => {});
 

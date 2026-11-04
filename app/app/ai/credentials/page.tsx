@@ -22,11 +22,7 @@ import { DEFAULT_CLASSIFIER_MODEL } from "@/lib/ai/gateway";
 import { resolverModeloDoPonto } from "@/lib/ai/gateway-binding";
 import { lerAmbiente } from "@/lib/instalacao/ambiente";
 import { logger } from "@/lib/logger";
-import {
-  criarSessaoPkce,
-  gerarNonceSiwc,
-  CLIENTE_DINAMICO_SIWC,
-} from "@/lib/ai/pontos/pkce-da-assinatura";
+import { criarSessaoPkce, gerarNonceSiwc, CLIENTE_DINAMICO_SIWC } from "@/lib/ai/pontos/pkce-da-assinatura";
 import { lerLoginCodex } from "@/lib/ai/credenciais/login-codex";
 import { lerOuCriarHostIdSiwc } from "@/lib/ai/credenciais/host-siwc";
 import { emitirEstado } from "@/lib/agenda/google/estado";
@@ -92,7 +88,6 @@ export default async function CredentialsPage() {
   // ninguém consegue conferir não deve ser oferecido.
   let sessaoPkce: ReturnType<typeof criarSessaoPkce> | null = null;
   let siwcAutorizado = false;
-  let siwcContaEmail: string | null = null;
   if (moduloLoginCodex) {
     try {
       const admin = createAdminClient();
@@ -101,7 +96,6 @@ export default async function CredentialsPage() {
         lerLoginCodex({ admin, orgId: activeOrg.orgId }),
       ]);
       siwcAutorizado = tokens !== null;
-      siwcContaEmail = tokens?.email ?? null;
       if (!hostId) throw new Error("host_siwc_nao_persistido");
       const clientId = tokens?.client_id;
       const nonce = gerarNonceSiwc();
@@ -132,10 +126,7 @@ export default async function CredentialsPage() {
       .from("ai_agent_versions")
       .select("id, credential_id, version_number, status")
       .eq("organization_id", activeOrg.orgId)
-      .in(
-        "credential_id",
-        credentials.map((c) => c.id),
-      );
+      .in("credential_id", credentials.map((c) => c.id));
     usageMap = contarUsoQueBloqueia((linked ?? []) as unknown as VersaoVinculada[]);
   }
 
@@ -155,10 +146,7 @@ export default async function CredentialsPage() {
   // que falha não cai no padrão do ambiente (que liga a camada): a tela deixa a
   // tarefa de fora em vez de afirmar que ela roda — falha fechada na afirmação.
   const { data: linhasDasCamadas, error: erroDasCamadas } = jevLigado
-    ? await supabase
-        .from("org_guardrail_layers")
-        .select("layer, enabled")
-        .eq("organization_id", activeOrg.orgId)
+    ? await supabase.from("org_guardrail_layers").select("layer, enabled").eq("organization_id", activeOrg.orgId)
     : { data: null, error: null };
   const camadas = erroDasCamadas ? null : camadasEfetivas(linhasDasCamadas ?? []);
   // O roteador: sem um ativo que o Jev possa perguntar, ele não escolhe agente
@@ -170,55 +158,43 @@ export default async function CredentialsPage() {
         .eq("organization_id", activeOrg.orgId)
         .eq("is_active", true)
     : { data: null, error: null };
-  const temRoteadorQuePergunta =
-    !erroDosRoteadores && algumRoteadorQuePergunta(roteadoresAtivos ?? []);
+  const temRoteadorQuePergunta = !erroDosRoteadores && algumRoteadorQuePergunta(roteadoresAtivos ?? []);
   // O follow-up: sem um publicado com o passo "Classificar (IA)", nem uma
   // inscrição andando numa versão com ele, ninguém lê a resposta do cliente — a
   // mesma leitura da rota do cartão. Leitura que falha: a tarefa sai da lista, idem.
-  const [
-    { data: fluxosPublicados, error: erroDosPublicados },
-    { data: versoesEmCurso, error: erroDasEmCurso },
-  ] = jevLigado
-    ? await Promise.all([
-        supabase
-          .from("followup_flow_pointers")
-          .select(
-            "versao:followup_flow_versions!followup_flow_pointers_active_version_id_fkey(graph)",
-          )
-          .eq("organization_id", activeOrg.orgId)
-          .eq("status", "active"),
-        supabase
-          .from("followup_flow_versions")
-          .select("graph, inscricoes:followup_enrollments!inner(id)")
-          .eq("organization_id", activeOrg.orgId)
-          .not("inscricoes.status", "in", INSCRICAO_ENCERRADA)
-          .limit(1, { referencedTable: "inscricoes" }),
-      ])
-    : [
-        { data: null, error: null },
-        { data: null, error: null },
-      ];
+  const [{ data: fluxosPublicados, error: erroDosPublicados }, { data: versoesEmCurso, error: erroDasEmCurso }] =
+    jevLigado
+      ? await Promise.all([
+          supabase
+            .from("followup_flow_pointers")
+            .select("versao:followup_flow_versions!followup_flow_pointers_active_version_id_fkey(graph)")
+            .eq("organization_id", activeOrg.orgId)
+            .eq("status", "active"),
+          supabase
+            .from("followup_flow_versions")
+            .select("graph, inscricoes:followup_enrollments!inner(id)")
+            .eq("organization_id", activeOrg.orgId)
+            .not("inscricoes.status", "in", INSCRICAO_ENCERRADA)
+            .limit(1, { referencedTable: "inscricoes" }),
+        ])
+      : [{ data: null, error: null }, { data: null, error: null }];
   const erroDosFluxos = erroDosPublicados ?? erroDasEmCurso;
   const temFluxoQueClassifica =
     !erroDosFluxos &&
-    algumFluxoQueClassifica([
-      ...(fluxosPublicados ?? []),
-      ...(versoesEmCurso ?? []).map((versao) => ({ versao })),
-    ]);
+    algumFluxoQueClassifica([...(fluxosPublicados ?? []), ...(versoesEmCurso ?? []).map((versao) => ({ versao }))]);
   if (erroDasCamadas || erroDosRoteadores || erroDosFluxos) {
-    logger.warn(
-      'credenciais: o "Usada em" do Jev saiu sem conferir a camada, o roteador ou os follow-ups',
-      {
-        organization_id: activeOrg.orgId,
-        camadas: erroDasCamadas?.message ?? null,
-        roteadores: erroDosRoteadores?.message ?? null,
-        fluxos: erroDosFluxos?.message ?? null,
-      },
-    );
+    logger.warn("credenciais: o \"Usada em\" do Jev saiu sem conferir a camada, o roteador ou os follow-ups", {
+      organization_id: activeOrg.orgId,
+      camadas: erroDasCamadas?.message ?? null,
+      roteadores: erroDosRoteadores?.message ?? null,
+      fluxos: erroDosFluxos?.message ?? null,
+    });
   }
   // A mesma pergunta que o worker faz: sem a chave do Jev, há IA principal para medir?
   const jev = jevLigado
     ? {
+        // De onde o Jev responde: decide QUAL credencial a lista marca como dele.
+        origem: configDoJev.origem,
         // Só as tarefas que a chave de fato serve agora.
         tarefas: TAREFAS_DO_JEV.filter(
           (t) =>
@@ -228,14 +204,9 @@ export default async function CredentialsPage() {
             !tarefaSemFluxo(t, temFluxoQueClassifica),
         ).map((t) => t.rotulo),
         temIaPrincipal:
-          (await resolverModeloDoPonto(
-            "sentiment_classify",
-            activeOrg.orgId,
-            DEFAULT_CLASSIFIER_MODEL,
-            {
-              naFaltaUsarOPadraoDaOrganizacao: true,
-            },
-          )) !== null,
+          (await resolverModeloDoPonto("sentiment_classify", activeOrg.orgId, DEFAULT_CLASSIFIER_MODEL, {
+            naFaltaUsarOPadraoDaOrganizacao: true,
+          })) !== null,
       }
     : null;
 
@@ -248,9 +219,7 @@ export default async function CredentialsPage() {
   return (
     <div className="flex h-full flex-col gap-6 p-6">
       <header>
-        <h1 className="text-2xl font-semibold tracking-tight">
-          {traduzir("Chaves de acesso à IA", idioma)}
-        </h1>
+        <h1 className="text-2xl font-semibold tracking-tight">{traduzir("Chaves de acesso à IA", idioma)}</h1>
         <p className="text-sm text-muted-foreground">
           {/* Os provedores saem da lista única: escritos à mão, a frase citava
               três quando já eram cinco. */}
@@ -264,12 +233,6 @@ export default async function CredentialsPage() {
             ),
           )}
         </p>
-        <p className="mt-2 text-sm text-muted-foreground">
-          {traduzir(
-            "Para Anthropic (Claude), use uma chave da Console. O sistema não importa sessões ou arquivos locais do Claude Code; configure uma credencial própria para este servidor.",
-            idioma,
-          )}
-        </p>
       </header>
       {moduloLoginCodex && sessaoPkce && (
         <PainelDeLoginCodex
@@ -277,8 +240,6 @@ export default async function CredentialsPage() {
           codeVerifier={sessaoPkce.codeVerifier}
           conectado={linhaDeLogin !== null}
           validada={linhaDeLogin?.validated_at != null}
-          validadaEm={linhaDeLogin?.validated_at ?? null}
-          emailDaConta={siwcContaEmail}
           siwcAutorizado={siwcAutorizado}
         />
       )}

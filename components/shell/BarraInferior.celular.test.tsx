@@ -38,6 +38,7 @@ vi.mock("@/hooks/i18n/useT", () => ({ useT: () => (s: string) => s }));
 vi.mock("next/navigation", () => ({
   usePathname: () => estado.caminho,
   useSearchParams: () => new URLSearchParams(estado.busca),
+  useRouter: () => ({ prefetch: vi.fn() }),
 }));
 // Os contadores leem React Query; a presença deles tem teste próprio. Aqui
 // interessa que a barra os POSICIONE, então viram marcas visíveis.

@@ -82,18 +82,18 @@ export async function listClassifierModels(
     .order("display_name", { ascending: true });
   if (modelErr) throw new Error(`classifier_models_catalog_failed: ${modelErr.message}`);
 
-  const fromCatalog = (
-    (models ?? []) as Array<{ provider: string; model_id: string; display_name: string | null }>
-  ).map((m) => ({
-    provider: m.provider,
-    model_id: m.model_id,
-    display_name: m.display_name ?? m.model_id,
-    origem: origemPorProvider.get(m.provider) ?? "plataforma",
-  }));
+  const fromCatalog = ((models ?? []) as Array<{ provider: string; model_id: string; display_name: string | null }>).map(
+    (m) => ({
+      provider: m.provider,
+      model_id: m.model_id,
+      display_name: m.display_name ?? m.model_id,
+      origem: origemPorProvider.get(m.provider) ?? "plataforma",
+    }),
+  );
 
   if (!origemPorProvider.has(PROVEDOR_POR_ASSINATURA)) return fromCatalog;
-  // Falha do catálogo por conta vira lista vazia + log: o classificador
-  // sugere o catálogo global, não derruba a sessão de chat.
+  // Falha na consulta do catálogo SIWC aqui vira lista vazia + log: o
+  // classificador sugere o catálogo global, não derruba a sessão de chat.
   const accountModels = await listarModelosDaAssinaturaOuVazio(organizationId);
   return [
     ...fromCatalog,

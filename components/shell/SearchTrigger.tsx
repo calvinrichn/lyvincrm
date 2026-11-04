@@ -24,10 +24,9 @@ export function SearchTrigger() {
       >
         <div className="flex items-center gap-2">
           <MagnifyingGlass size={14} className="text-primary/70" aria-hidden />
-          <span className="hidden sm:inline">{t("Buscar...")}</span>
-          <span className="sm:hidden">{t("Buscar")}</span>
+          <span className="max-md:sr-only">{t("Buscar...")}</span>
         </div>
-        <kbd className="ml-2 hidden rounded-sm border border-border/80 bg-surface/80 px-1.5 py-0.5 text-[10px] font-medium text-muted-foreground sm:inline">
+        <kbd className="ml-2 hidden rounded-sm border border-border/80 bg-surface/80 px-1.5 py-0.5 text-[10px] font-medium text-muted-foreground md:inline">
           ⌘K
         </kbd>
       </Button>

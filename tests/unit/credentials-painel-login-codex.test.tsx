@@ -19,8 +19,8 @@ import userEvent from "@testing-library/user-event";
 
 import { PainelDeLoginCodex } from "@/app/app/ai/credentials/_components/PainelDeLoginCodex";
 
-const conectar = vi.hoisted(() => vi.fn(async (_entrada: unknown) => ({ ok: true }) as const));
-const desconectar = vi.hoisted(() => vi.fn(async () => ({ ok: true }) as const));
+const conectar = vi.hoisted(() => vi.fn(async (_entrada: unknown) => ({ ok: true } as const)));
+const desconectar = vi.hoisted(() => vi.fn(async () => ({ ok: true } as const)));
 
 vi.mock("@/app/actions/settings/conectarLoginCodex", () => ({
   conectarLoginCodex: conectar,
@@ -30,15 +30,7 @@ vi.mock("@/app/actions/settings/conectarLoginCodex", () => ({
 describe("o painel de conexão da empresa", () => {
   it("mostra o aviso SIWC, o campo de colagem e o estado da conta", () => {
     render(
-      <PainelDeLoginCodex
-        url="https://auth.openai.com/api/accounts/authorize?x=1"
-        codeVerifier={"v".repeat(60)}
-        conectado={false}
-        validada={false}
-        validadaEm={null}
-        emailDaConta={null}
-        siwcAutorizado={false}
-      />,
+      <PainelDeLoginCodex url="https://auth.openai.com/api/accounts/authorize?x=1" codeVerifier={"v".repeat(60)} conectado={false} validada={false} siwcAutorizado={false} />,
     );
     expect(screen.getByTestId("painel-login-codex")).toBeTruthy();
     expect(screen.getByTestId("aviso-login-codex").textContent).toContain(
@@ -53,36 +45,18 @@ describe("o painel de conexão da empresa", () => {
 
   it("diz que a conta conectada é DA EMPRESA e oferece desconectar", () => {
     render(
-      <PainelDeLoginCodex
-        url="u"
-        codeVerifier={"v".repeat(60)}
-        conectado={true}
-        validada={true}
-        validadaEm="2026-10-14T10:00:00.000Z"
-        emailDaConta="operador@example.test"
-        siwcAutorizado={true}
-      />,
+      <PainelDeLoginCodex url="u" codeVerifier={"v".repeat(60)} conectado={true} validada={true} siwcAutorizado={true} />,
     );
     expect(screen.getByTestId("estado-login-codex").textContent).toContain(
       "Conta conectada nesta empresa",
     );
-    expect(screen.getByTestId("estado-login-codex").textContent).toContain("operador@example.test");
-    expect(screen.getByTestId("estado-login-codex").textContent).toContain("Última validação");
     expect(screen.getByRole("button", { name: "Desconectar" })).toBeTruthy();
     cleanup();
   });
 
   it("identifica um login legado que precisa ser reconectado com SIWC", () => {
     render(
-      <PainelDeLoginCodex
-        url="u"
-        codeVerifier={"v".repeat(60)}
-        conectado={true}
-        validada={true}
-        validadaEm={null}
-        emailDaConta={null}
-        siwcAutorizado={false}
-      />,
+      <PainelDeLoginCodex url="u" codeVerifier={"v".repeat(60)} conectado={true} validada={true} siwcAutorizado={false} />,
     );
     expect(screen.getByTestId("estado-login-codex").textContent).toContain(
       "ainda não autorizou o uso do plano ChatGPT",
@@ -92,18 +66,10 @@ describe("o painel de conexão da empresa", () => {
 
   it("conecta com o código colado e desconecta pela mesma ação da empresa", async () => {
     render(
-      <PainelDeLoginCodex
-        url="u"
-        codeVerifier={"v".repeat(60)}
-        conectado={true}
-        validada={true}
-        validadaEm={null}
-        emailDaConta={null}
-        siwcAutorizado={true}
-      />,
+      <PainelDeLoginCodex url="u" codeVerifier={"v".repeat(60)} conectado={true} validada={true} siwcAutorizado={true} />,
     );
     await userEvent.type(screen.getByLabelText("Endereço em que o navegador parou"), "abc");
-    await userEvent.click(screen.getByRole("button", { name: "Reconectar" }));
+    await userEvent.click(screen.getByRole("button", { name: "Conectar" }));
     await vi.waitFor(() => expect(conectar).toHaveBeenCalled());
     const chamada = conectar.mock.calls[0]![0] as { codeVerifier: string };
     expect(chamada.codeVerifier).toHaveLength(60);
@@ -111,37 +77,6 @@ describe("o painel de conexão da empresa", () => {
     await userEvent.click(screen.getByRole("button", { name: "Desconectar" }));
     await vi.waitFor(() => expect(desconectar).toHaveBeenCalled());
     cleanup();
-  });
-
-  it("testa o catálogo sem expor token nem executar inferência", async () => {
-    const fetchMock = vi.fn(
-      async () =>
-        new Response(JSON.stringify({ data: { models: [{ model_id: "gpt-test" }] } }), {
-          status: 200,
-        }),
-    );
-    vi.stubGlobal("fetch", fetchMock);
-    render(
-      <PainelDeLoginCodex
-        url="u"
-        codeVerifier={"v".repeat(60)}
-        conectado={true}
-        validada={true}
-        validadaEm={null}
-        emailDaConta={null}
-        siwcAutorizado={true}
-      />,
-    );
-
-    await userEvent.click(screen.getByRole("button", { name: "Testar acesso" }));
-    const status = await screen.findByRole("status");
-    expect(status.textContent).toContain("1 modelo disponível");
-    expect(status.textContent).toContain("não executa inferência");
-    expect(fetchMock).toHaveBeenCalledWith("/api/v1/ai/providers/openai-assinatura/models", {
-      cache: "no-store",
-    });
-    cleanup();
-    vi.unstubAllGlobals();
   });
 });
 

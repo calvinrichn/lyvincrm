@@ -453,6 +453,16 @@
 
 @layer base {
   body {
+    /* Mesma trava do `html` logo acima, duplicada aqui de propósito: alguns
+       motores móveis (Safari/iOS em particular) ignoram `overflow-x` só no
+       `html` em certas versões — as duas juntas é o par que realmente
+       bloqueia em todo navegador testado pela comunidade.
+
+       Mesmo par `hidden` + `clip` do `<html>`, e pela mesma razão: sem o `clip`
+       aqui o `<body>` volta a ser contêiner de rolagem e a barra lateral perde
+       o sticky de novo — consertar só um dos dois não conserta nada. */
+    overflow-x: hidden;
+    overflow-x: clip;
     background-color: var(--background);
     /* Luz difusa atrás do vidro: sem ela, superfície translúcida sobre cor lisa
        parece só cinza. Fixa na viewport para não "andar" com a rolagem. */
@@ -464,6 +474,117 @@
     transition:
       background-color 250ms ease,
       color 250ms ease;
+    font-family:
+      var(--font-atkinson),
+      ui-sans-serif,
+      system-ui,
+      -apple-system,
+      "Segoe UI",
+      Roboto,
+      "Helvetica Neue",
+      Arial,
+      sans-serif;
+    font-feature-settings:
+      "rlig" 1,
+      "calt" 1,
+      "ss01" 1;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    text-rendering: optimizeLegibility;
+  }
+
+  code,
+  kbd,
+  pre,
+  samp {
+    font-family:
+      var(--font-mono), ui-monospace, "SFMono-Regular", Menlo, Monaco, Consolas, "Liberation Mono",
+      "Courier New", monospace;
+    font-variant-numeric: tabular-nums;
+  }
+
+  ::selection {
+    background-color: var(--color-accent-200);
+    color: var(--color-accent-950);
+  }
+  [data-theme="dark"] ::selection {
+    background-color: var(--color-accent-700);
+    color: var(--color-accent-50);
+  }
+
+  /* Focus ring: Sage 500/400, 2px with offset */
+  :focus-visible {
+    outline: 2px solid var(--color-accent-500);
+    outline-offset: 2px;
+    border-radius: var(--radius-sm);
+  }
+  [data-theme="dark"] :focus-visible {
+    outline-color: var(--color-accent-400);
+  }
+
+  /* Modo de alto contraste do sistema (Windows High Contrast / forced-colors).
+     O problema: arquivos que matam o `outline` e desenham o foco com `ring-*`
+     — que é `box-shadow`, e o forced-colors APAGA box-shadow. Neles o
+     indicador de foco some por completo naquele modo: quem navega por teclado
+     perde a posição do cursor. É WCAG 2.4.7 nível A, não preferência.
+
+     Quantos são hoje (comando, e não número — número envelhece; a migração
+     para o Tailwind 4 já invalidou o que estava escrito aqui, porque
+     `outline-none` virou `outline-hidden` e o grep antigo passou a devolver
+     zero):
+
+       grep -rlE 'outline-hidden|outline:\s*none|outline-\[?transparent' \
+         app components lib --include='*.tsx' --include='*.ts' | wc -l
+       # …| xargs grep -lE 'ring-[a-z0-9]' | wc -l   ← os que dependem de ring
+
+     `Highlight` é cor de sistema (a paleta do usuário), a única que o modo não
+     substitui. `!important` porque o que precisa ser vencido é justamente o
+     `outline: none`/`outline: transparent` desses 14 arquivos. */
+  @media (forced-colors: active) {
+    :focus-visible {
+      outline: 2px solid Highlight !important;
+      outline-offset: 2px !important;
+    }
+  }
+
+  /* Scrollbar — o tom de borda do TEMA, não um neutro fixo.
+     Pedir `--color-neutral-300`/`-600` parecia theme-aware (os neutros têm par
+     por tema), mas eles NÃO entram na allowlist do tema de extensão
+     (`CHAVES_DE_TOKEN_DO_TEMA`, lista fechada): com a paleta `mist` ativa a tela
+     inteira mudava e a barra ficava no greige da paleta padrão (#d2cdbf no
+     claro, #33312a no escuro). `--color-border` é declarado pelas cinco paletas
+     (`app/design/lib/tokens.ts`, `surfaces.border`) nos dois temas e é
+     sobrescrito pelo bloco `body:has([data-tema-extensao])`. Como o token já
+     troca com `[data-theme]`, o par claro/escuro sai de um `var()` só — não há
+     mais bloco `[data-theme="dark"]` exclusivo da barra (era o segundo caminho
+     pelo qual uma cor fixa voltava). O guarda é
+     `tests/unit/barra-de-rolagem-do-tema.test.ts`. */
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: var(--color-border) transparent;
+  }
+  ::-webkit-scrollbar {
+    width: 10px;
+    height: 10px;
+  }
+  ::-webkit-scrollbar-track {
+    background: transparent;
+  }
+  ::-webkit-scrollbar-thumb {
+    background-color: var(--color-border);
+    border-radius: var(--radius-full);
+    border: 2px solid transparent;
+    background-clip: padding-box;
+  }
+  /* Um passo ADIANTE da borda, na direção do texto: escurece no claro, clareia
+     no escuro. Mistura de dois tokens do tema porque `--color-border-strong`
+     (o par "natural" da borda) está na allowlist do tema mas NÃO nas paletas —
+     usá-lo deixaria o hover na cor da paleta padrão justamente para quem
+     escolheu o tema. */
+  ::-webkit-scrollbar-thumb:hover {
+    background-color: color-mix(in oklab, var(--color-border) 70%, var(--color-text-muted));
+    background-clip: padding-box;
+    border: 2px solid transparent;
   }
 }
 
@@ -807,6 +928,38 @@
   background: var(--surface);
 }
 
+/* Zoom e encaixe com o dedo: a folha da lib declara 26px com UMA classe e é
+   importada pelo componente, então chega depois deste arquivo na cascata. Duas
+   classes vencem por especificidade, não por ordem. Só com ponteiro grosso:
+   com mouse o canto do canvas fica como sempre.
+   Vale para TODO `.react-flow`, não só o construtor de follow-up: o canvas de
+   Automações (`CanvasDaAutomacao`) também ganha botões de zoom de 44px. É de
+   propósito — o mesmo dedo, o mesmo controle.
+   As alças de ligação (`.react-flow__handle`) ficaram de fora de propósito:
+   moram dentro do viewport com zoom (44px de CSS viram 22px a 50%), e uma área
+   para fora do nó cobre o vão de 80px entre dois passos, onde passa a aresta
+   que o toque seleciona. */
+@media (pointer: coarse) {
+  .react-flow .react-flow__controls-button {
+    width: 44px;
+    height: 44px;
+  }
+}
+
+/* ---- Pulso de chegada no card do Kanban (CRM Vivo, Wave 3) --------------
+   Vivo é o que RESPONDE, não o que se agita: um pulso, uma vez, e cessa.
+   A animação não repete (sem `infinite`) — ficar animando é rejeição de review.
+
+   `prefers-reduced-motion: reduce` NÃO é o caminho degradado: o mesmo anel
+   aparece, só que parado. O card continua dizendo "acabei de mudar" para quem
+   desligou animação — e continua LEGÍVEL, que é o ponto (ver o media query).
+
+   BORDA, e não `box-shadow`: este overlay ocupa o card inteiro e o card é
+   `overflow-hidden`, então uma sombra externa (`0 0 0 2px`) seria recortada
+   justamente na faixa onde ela desenha. Borda com `box-sizing: border-box`
+   desenha para dentro da própria caixa e não depende do overflow do pai.
+   Provado na tela nos três cenários (claro, escuro, reduce) —
+   `evidence/wave3-pulso/`. */
 @keyframes deskcomm-card-pulse {
   from {
     border-color: var(--primary);
@@ -1376,4 +1529,23 @@
   .radius-xl {
     border-radius: var(--radius-xl);
   }
+}
+
+/* As ondas da ligação no Cold Call: só `transform`, e paradas fora de uma ligação. */
+.cc-onda {
+  transform-origin: center;
+  transition: opacity 0.3s ease;
+}
+
+.cc-ondas-ativa .cc-onda {
+  animation: cc-onda 1.1s ease-in-out infinite alternate;
+}
+
+@keyframes cc-onda {
+  from { transform: scaleY(0.35); }
+  to { transform: scaleY(1); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cc-ondas-ativa .cc-onda { animation: none; }
 }

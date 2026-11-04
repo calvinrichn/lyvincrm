@@ -3,7 +3,6 @@ import { NextRequest } from "next/server";
 
 import { requireRole } from "@/lib/auth/require-role";
 import { fail } from "@/lib/api/wrappers";
-import type * as CatalogoModelosDaAssinatura from "@/lib/ai/catalogo/modelos-da-assinatura";
 import {
   FalhaAoListarModelosDaAssinatura,
   listarModelosDaAssinatura,
@@ -33,7 +32,7 @@ vi.mock("@/lib/auth/require-role", () => ({ requireRole: vi.fn() }));
 // O módulo real continua importável (a rota usa `FalhaAoListarModelosDaAssinatura`
 // para repassar o motivo da falha ao operador, #2602); só a listagem é dublê.
 vi.mock("@/lib/ai/catalogo/modelos-da-assinatura", async (importOriginal) => ({
-  ...(await importOriginal<typeof CatalogoModelosDaAssinatura>()),
+  ...(await importOriginal<typeof import("@/lib/ai/catalogo/modelos-da-assinatura")>()),
   listarModelosDaAssinatura: vi.fn(),
 }));
 vi.mock("@/lib/supabase/server", () => ({ createClient: vi.fn() }));
@@ -124,7 +123,9 @@ function papelInsuficiente() {
 
 function listar(provider = "openai") {
   const req = new NextRequest(`http://localhost/api/v1/ai/providers/${provider}/models`);
-  return import("./route").then(({ GET }) => GET(req, { params: Promise.resolve({ provider }) }));
+  return import("./route").then(({ GET }) =>
+    GET(req, { params: Promise.resolve({ provider }) }),
+  );
 }
 
 describe("GET /api/v1/ai/providers/:provider/models — o que o agente pode escolher", () => {
@@ -146,6 +147,38 @@ describe("GET /api/v1/ai/providers/:provider/models — o que o agente pode esco
     expect(ids, "embedding entrou na lista de modelos do agente").toEqual(["gpt-5-mini"]);
     expect(ids).not.toContain("text-embedding-3-small");
     expect(JSON.stringify(corpo)).not.toContain("Text Embedding");
+  });
+
+  it("não oferece a variante :batch, que o endpoint de chat recusa com 404", async () => {
+    // O catálogo da OpenRouter traz as duas cópias do mesmo modelo, lado a lado,
+    // e a `:batch` custa metade — a mais tentadora da lista. Medido: 404 no
+    // atendente, no classificador de etapa e no detector de jailbreak.
+    const openrouter: LinhaDeModelo[] = [
+      ["openai/gpt-6-luna", "OpenAI: GPT-6 Luna"],
+      ["openai/gpt-6-luna:batch", "OpenAI: GPT-6 Luna (batch)"],
+      ["deepseek/deepseek-v4.1-flash", "DeepSeek: DeepSeek V4.1 Flash"],
+      ["deepseek/deepseek-v4.1-flash:batch", "DeepSeek: DeepSeek V4.1 Flash (batch)"],
+    ].map(([model_id, display_name], i) => ({
+      id: `or${i}`,
+      provider: "openrouter",
+      model_id: model_id as string,
+      display_name: display_name as string,
+      supports_tools: true,
+      is_default_for_provider: false,
+    }));
+    vi.mocked(createClient).mockResolvedValue(
+      stubDoBanco(openrouter) as unknown as Awaited<ReturnType<typeof createClient>>,
+    );
+
+    const res = await listar("openrouter");
+    expect(res.status).toBe(200);
+    const corpo = (await res.json()) as { data: { models: LinhaDeModelo[] } };
+    const ids = corpo.data.models.map((m) => m.model_id);
+
+    expect(ids, "variante :batch entrou na lista de modelos do agente").toEqual([
+      "openai/gpt-6-luna",
+      "deepseek/deepseek-v4.1-flash",
+    ]);
   });
 
   it("o padrão do provedor continua vindo primeiro", async () => {
@@ -231,12 +264,6 @@ describe("GET /api/v1/ai/providers/:provider/models — quem pode listar", () =>
 /**
  * QUANDO A LISTAGEM DA ASSINATURA FALHA, O OPERADOR VÊ (#2602).
  *
- * MEDIDO na issue: com o endpoint antigo (`api.openai.com/v1/models`) o token
- * da assinatura tomava 403 "Missing scopes: api.model.read" e a rota respondia
- * "Conecte a assinatura do ChatGPT" — para uma conta que ESTAVA conectada —
- * enquanto `models_available` ficava `null` e todo "Publicar" respondia
- * `model_not_found`.
- *
  * A régua nova: `null` (sem conta) continua 409 "Conecte…"; QUALQUER outra
  * falha é 502 com o MOTIVO na mensagem, e o espelho não é tocado.
  */
@@ -249,7 +276,7 @@ describe("GET /api/v1/ai/providers/:provider/models — a falha da listagem apar
     );
   });
 
-  it('403 por falta de acesso ao catálogo explica como reconectar, sem dizer "conecte a assinatura"', async () => {
+  it("listagem que falha é 502 com o motivo, não \"conecte a assinatura\"", async () => {
     vi.mocked(listarModelosDaAssinatura).mockRejectedValue(
       new FalhaAoListarModelosDaAssinatura("http_403", { status: 403 }),
     );
@@ -265,10 +292,9 @@ describe("GET /api/v1/ai/providers/:provider/models — a falha da listagem apar
     // O seletor de modelo lê o motivo daqui, não da frase.
     expect(corpo.error.details?.motivo).toBe("http_403");
     expect(corpo.error.message).not.toContain("Conecte a assinatura");
-    expect(corpo.error.message).toContain("não autorizou a listagem de modelos");
   });
 
-  it('sem conta conectada continua sendo 409 "Conecte a assinatura" — o null não mudou de significado', async () => {
+  it("sem conta conectada continua sendo 409 \"Conecte a assinatura\" — o null não mudou de significado", async () => {
     vi.mocked(listarModelosDaAssinatura).mockResolvedValue(null);
 
     const res = await listar("openai-assinatura");

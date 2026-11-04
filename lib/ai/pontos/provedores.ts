@@ -54,7 +54,7 @@ export interface ProvedorSuportado {
  * (`lib/ai/credentials.ts` recusa este provider de propósito: mandaria o JSON
  * dos tokens como se fosse chave).
  *
- * A constante mora aqui porque é
+ * A constante mora aqui (e não em `./reserva-da-assinatura`) porque é
  * vocabulário: quem escreve e quem lê importam do mesmo lugar, sem ciclo. Ela
  * vem ANTES de `PROVEDORES` porque é dentro da lista, na entrada do provedor,
  * que este id é usado — um `const` declarado depois da lista estouraria em TDZ
@@ -87,15 +87,15 @@ export const PROVEDORES = [
     id: PROVEDOR_POR_ASSINATURA,
     rotulo: "OpenAI pela assinatura (ChatGPT)",
     quandoUsar:
-      "Conecte sua conta ChatGPT pelo fluxo SIWC suportado; para operação em volume, prefira uma chave de API da organização. Falhas da assinatura não mudam silenciosamente o método de cobrança.",
+      "Conecte sua conta pessoal do ChatGPT dentro dos limites da assinatura; para operação em volume, prefira uma chave de API da organização. Uma chave da própria organização pode servir de reserva.",
     // A assinatura não se aponta para outro endereço nem sincroniza catálogo:
     // o endpoint é o da própria OpenAI e o modelo vem do que a conta tem.
     aceitaEndpointProprio: false,
     catalogoSincronizavel: false,
     // Não existe chave a copiar aqui: quem conecta é o painel de Credenciais
     // desta instalação (Sign in with ChatGPT por PKCE). O link aponta para o
-    // serviço cuja ASSINATURA este provedor usa. Este é um link de acesso
-    // aberto pelo operador (não um endpoint chamado pelo servidor).
+    // serviço cuja ASSINATURA este provedor usa; catálogo e inferência SIWC
+    // usam a API pública oficial em `api.openai.com`.
     ondePegarAChave: "https://chatgpt.com/",
     // Placeholder do campo de chave, que para este provedor não tem o que
     // colar: o texto já diz a recusa antes de a pessoa tentar.
@@ -104,7 +104,8 @@ export const PROVEDORES = [
   {
     id: "google",
     rotulo: "Google (Gemini)",
-    quandoUsar: "Alternativa com contexto muito longo e custo baixo para tarefas de classificação.",
+    quandoUsar:
+      "Alternativa com contexto muito longo e custo baixo para tarefas de classificação.",
     aceitaEndpointProprio: false,
     catalogoSincronizavel: false,
     ondePegarAChave: "https://aistudio.google.com/apikey",
@@ -238,7 +239,8 @@ export const PROVEDORES_COM_CHAVE = [...PROVEDORES, ...PROVEDORES_DE_DECISAO] as
  * explicando que a credencial nasce pelo login.
  */
 export type ProvedorComChave =
-  (typeof PROVEDORES_COM_CHAVE)[number]["id"] | typeof PROVEDOR_POR_ASSINATURA;
+  | (typeof PROVEDORES_COM_CHAVE)[number]["id"]
+  | typeof PROVEDOR_POR_ASSINATURA;
 
 export const IDS_COM_CHAVE = PROVEDORES_COM_CHAVE.map((p) => p.id) as unknown as readonly [
   ProvedorComChave,

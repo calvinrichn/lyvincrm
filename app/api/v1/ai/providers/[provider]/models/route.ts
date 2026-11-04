@@ -16,6 +16,7 @@ import {
   listarModelosDaAssinatura,
   type ModeloDaAssinatura,
 } from "@/lib/ai/catalogo/modelos-da-assinatura";
+import { ehVarianteEmLote } from "@/lib/ai/catalogo/variante-em-lote";
 
 export const dynamic = "force-dynamic";
 
@@ -63,21 +64,9 @@ export async function GET(
       // O MOTIVO da falha viaja na mensagem; o espelho não foi tocado.
       const motivo =
         erro instanceof FalhaAoListarModelosDaAssinatura ? erro.motivo : "erro_inesperado";
-      const instrucao =
-        motivo === "http_401"
-          ? "A sessão da OpenAI expirou; reconecte a conta em IA › Credenciais."
-          : motivo === "http_403"
-            ? "Esta conta não autorizou a listagem de modelos; reconecte e confirme o acesso ao plano."
-            : motivo === "http_429"
-              ? "A conta atingiu um limite temporário; aguarde antes de tentar novamente."
-              : motivo.startsWith("http_5")
-                ? "A API da OpenAI está indisponível; tente novamente mais tarde."
-                : motivo === "sem_resposta_da_api_de_modelos"
-                  ? "Não foi possível alcançar a API da OpenAI; verifique a conexão do servidor e tente novamente."
-                  : "A API da OpenAI devolveu uma resposta inesperada; tente novamente ou reconecte a conta.";
       return fail(
         "internal_error",
-        `Não consegui listar os modelos da assinatura do ChatGPT (${motivo}). ${instrucao}`,
+        `Não consegui listar os modelos da assinatura do ChatGPT (${motivo}). A conta continua conectada; tente de novo ou reconecte-a em IA › Credenciais.`,
         502,
         // O motivo também viaja estruturado: o seletor de modelo do editor o
         // mostra ao lado do texto traduzido, sem recortar esta frase em pt-BR.
@@ -85,12 +74,7 @@ export async function GET(
       );
     }
     if (!models) {
-      return fail(
-        "credential_invalid",
-        "Conecte a assinatura do ChatGPT para listar os modelos.",
-        409,
-        { requestId },
-      );
+      return fail("credential_invalid", "Conecte a assinatura do ChatGPT para listar os modelos.", 409, { requestId });
     }
     return ok({ models }, { requestId });
   }
@@ -124,7 +108,16 @@ export async function GET(
   // O filtro é em memória de propósito: são no máximo centenas de linhas, e
   // assim o teste da rota enxerga a regra (um `eq` no banco o esconderia do
   // dublê, que devolve a lista inteira).
-  const models = (data ?? []).filter((m) => m.supports_tools === true);
+  //
+  // A VARIANTE `:batch` TAMBÉM NÃO ENTRA. É a cópia do modelo que a OpenRouter
+  // reserva para processamento em lote: no endpoint de chat devolve 404, e o
+  // atendente falha junto com o classificador de etapa e o detector de
+  // jailbreak, que herdam o mesmo modelo (`lib/ai/catalogo/variante-em-lote.ts`).
+  // Filtrar AQUI, e não no sincronizador, esconde também as linhas que já
+  // estão no catálogo, sem esperar a próxima sincronização.
+  const models = (data ?? []).filter(
+    (m) => m.supports_tools === true && !ehVarianteEmLote(m.model_id),
+  );
 
   return ok({ models }, { requestId });
 }

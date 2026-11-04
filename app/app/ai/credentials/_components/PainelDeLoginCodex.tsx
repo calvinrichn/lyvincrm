@@ -11,6 +11,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useT } from "@/hooks/i18n/useT";
+import { irAoDesafioDeMfa } from "@/lib/auth/ir-ao-desafio-de-mfa";
 import {
   MENSAGEM_DA_RECUSA_DE_ESCRITA,
   ehRecusaDeEscrita,
@@ -33,16 +34,14 @@ import {
  *
  * As três frases são as que alguém só descobre depois de quebrar: o
  * SIWC usa o fluxo público documentado pela OpenAI para apps auto-hospedados;
- * o recurso nasce DESLIGADO (o interruptor é da instalação), e a seleção da
- * assinatura nunca troca silenciosamente para faturação por chave.
+ * o recurso nasce DESLIGADO (o interruptor é da instalação), e eventual
+ * reserva continua sendo a chave de API da própria organização.
  */
 export function PainelDeLoginCodex({
   url,
   codeVerifier,
   conectado,
   validada,
-  validadaEm,
-  emailDaConta,
   siwcAutorizado,
 }: {
   url: string;
@@ -51,17 +50,12 @@ export function PainelDeLoginCodex({
   conectado: boolean;
   /** `validated_at` preenchido — a troca (ou a renovação) provou o login. */
   validada: boolean;
-  /** Última validação persistida, sem qualquer token no browser. */
-  validadaEm: string | null;
-  /** Identificador de conta devolvido no ID token, quando disponível. */
-  emailDaConta: string | null;
   /** A credencial salva autoriza os scopes SIWC para usar a assinatura. */
   siwcAutorizado: boolean;
 }) {
   const t = useT();
   const [codigo, setCodigo] = useState("");
   const [erro, setErro] = useState<string | null>(null);
-  const [verificacao, setVerificacao] = useState<string | null>(null);
   const [conectouAgora, setConectouAgora] = useState(false);
   const [pendente, startTransition] = useTransition();
 
@@ -98,7 +92,6 @@ export function PainelDeLoginCodex({
 
   function conectar() {
     setErro(null);
-    setVerificacao(null);
     const limpo = codigo.trim();
     startTransition(async () => {
       const r = await conectarLoginCodex({ codigo: limpo, codeVerifier });
@@ -107,6 +100,7 @@ export function PainelDeLoginCodex({
         setCodigo("");
         return;
       }
+      if (r.error === "mfa_required") return irAoDesafioDeMfa();
       setErro(
         t(
           ehRecusaDeEscrita(r.error)
@@ -119,44 +113,14 @@ export function PainelDeLoginCodex({
 
   function desconectar() {
     setErro(null);
-    setVerificacao(null);
     startTransition(async () => {
       const r = await desconectarLoginCodexAgora();
       if (r.ok) {
         setConectouAgora(false);
         return;
       }
-      setErro(
-        t(NOSSAS_MENSAGENS[r.error] ?? "Não deu para desconectar. Tente de novo em instantes."),
-      );
-    });
-  }
-
-  function testarAcesso() {
-    setErro(null);
-    setVerificacao(null);
-    startTransition(async () => {
-      try {
-        const resposta = await fetch("/api/v1/ai/providers/openai-assinatura/models", {
-          cache: "no-store",
-        });
-        const corpo = (await resposta.json()) as {
-          data?: { models?: unknown[] };
-          error?: { message?: string };
-        };
-        if (!resposta.ok) {
-          setErro(corpo.error?.message ?? "Não foi possível verificar o acesso aos modelos.");
-          return;
-        }
-        const total = corpo.data?.models?.length ?? 0;
-        setVerificacao(
-          total > 0
-            ? `${total === 1 ? t("1 modelo disponível") : `${total} ${t("modelos disponíveis")}`}. ${t("Isto verifica o catálogo, não executa inferência.")}`
-            : t("A conta está conectada, mas não disponibilizou modelos para listar."),
-        );
-      } catch {
-        setErro(t("Não foi possível alcançar o servidor. Tente novamente."));
-      }
+      if (r.error === "mfa_required") return irAoDesafioDeMfa();
+      setErro(t(NOSSAS_MENSAGENS[r.error] ?? "Não deu para desconectar. Tente de novo em instantes."));
     });
   }
 
@@ -195,7 +159,7 @@ export function PainelDeLoginCodex({
             />
           </div>
           <Button onClick={conectar} disabled={pendente || codigo.trim() === ""}>
-            {jaConectado ? t("Reconectar") : t("Conectar")}
+            {t("Conectar")}
           </Button>
         </div>
 
@@ -222,7 +186,7 @@ export function PainelDeLoginCodex({
             </li>
             <li>
               {t(
-                "Para atendimento de clientes em volume, selecione e configure uma chave de API como método próprio. Se a assinatura atingir limites ou falhar, a chamada será reportada como falha da assinatura; o sistema não muda a cobrança por conta própria.",
+                "Para atendimento de clientes em volume, prefira uma chave de API da própria organização. Se configurada, ela pode servir como reserva quando a assinatura atingir limites ou falhar.",
               )}
             </li>
           </ul>
@@ -231,49 +195,27 @@ export function PainelDeLoginCodex({
         <div className="flex items-center justify-between gap-3 rounded-lg border p-4 text-sm">
           <p data-testid="estado-login-codex">
             {jaConectado && !siwcAutorizado && !conectouAgora
-              ? t(
-                  "Há um login anterior salvo, mas ele ainda não autorizou o uso do plano ChatGPT. Conecte novamente por este link para listar modelos e usar a assinatura.",
-                )
+              ? t("Há um login anterior salvo, mas ele ainda não autorizou o uso do plano ChatGPT. Conecte novamente por este link para listar modelos e usar a assinatura.")
               : jaConectado
-                ? t(
-                    "Conta conectada nesta empresa, guardada com cifra. O sistema renova o token antes de vencer — na janela de 8 dias, e também na hora em que o sistema acordar.",
-                  )
-                : t("Nenhuma conta conectada nesta empresa ainda.")}
+              ? t(
+                  "Conta conectada nesta empresa, guardada com cifra. O sistema renova o token antes de vencer — na janela de 8 dias, e também na hora em que o sistema acordar.",
+                )
+              : t("Nenhuma conta conectada nesta empresa ainda.")}
             {jaConectado && !validada && !conectouAgora
               ? ` ${t("Ainda sem validação registrada: gere o link de novo e conecte de novo.")}`
               : ""}
-            {jaConectado && (emailDaConta || validadaEm) && (
-              <span className="mt-1 block text-muted-foreground">
-                {emailDaConta ? `${t("Conta")}: ${emailDaConta}` : ""}
-                {emailDaConta && validadaEm ? " · " : ""}
-                {validadaEm
-                  ? `${t("Última validação")}: ${new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" }).format(new Date(validadaEm))}`
-                  : ""}
-              </span>
-            )}
           </p>
           {jaConectado && (
-            <div className="flex gap-2">
-              <Button variant="outline" onClick={testarAcesso} disabled={pendente}>
-                {t("Testar acesso")}
-              </Button>
-              <Button variant="outline" onClick={desconectar} disabled={pendente}>
-                {t("Desconectar")}
-              </Button>
-            </div>
+            <Button variant="outline" onClick={desconectar} disabled={pendente}>
+              {t("Desconectar")}
+            </Button>
           )}
         </div>
-
-        {verificacao && (
-          <p className="text-sm text-muted-foreground" role="status">
-            {verificacao}
-          </p>
-        )}
 
         {conectouAgora && (
           <p className="text-sm text-muted-foreground" role="status">
             {t(
-              "Login guardado com cifra nesta empresa. O agente usa a assinatura dentro dos limites dela; se houver falha, será necessário reconectar ou selecionar outro método explicitamente.",
+              "Login guardado com cifra nesta empresa. O agente pode usar a assinatura dentro dos limites dela; se houver falha elegível e uma reserva configurada, usa a chave de API desta organização.",
             )}
           </p>
         )}

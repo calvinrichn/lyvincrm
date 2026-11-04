@@ -2,23 +2,30 @@
  * A FIAÇÃO DA ASSINATURA NO CAMINHO DO AGENTE (#1639, parte 2 pedida no PR #1672).
  *
  * Antes desta fatia, três módulos existiam e NADA os chamava: `lerLoginCodex`,
- * a janela de renovação (`renovarSeProxima`). Este arquivo prova que a fiação existe, em quatro
+ * a política de queda (`reserva-da-assinatura`) e a janela de renovação
+ * (`renovarSeProxima`). Este arquivo prova que a fiação existe, em quatro
  * perguntas — e cada uma delas tem um caso que fica VERMELHO se a ligação for
  * cortada:
  *
  *  1. A TELA OFERECE e o RUNTIME EXECUTA o mesmo id (`IDS_DE_PROVEDOR` ×
  *     registry × `buildModel`), e ninguém cadastra "chave" neste provedor.
- *  2. `resolveOrgLlmConfig` usa a assinatura quando ela está utilizável e
- *     termina no erro de credencial quando não está — sem trocar de cobrança.
+ *  2. `resolveOrgLlmConfig` usa a assinatura quando ela está utilizável, CAI na
+ *     chave `openai` da empresa quando não está, e termina no ERRO ANTIGO
+ *     (`LlmNotConfiguredError`) quando não existe nenhuma das duas.
  *  3. A renovação automática passa por `renovarComTravaDeBanco` com
  *     `userId: null` — a trilha de auditoria, sem inventar usuário — e não
  *     renova fora da janela.
- *  4. No `runModelCall`, uma chamada que falha (429/401/5xx) nunca é refeita
- *     com outra credencial; o erro ORIGINAL sobe e fica registrado.
+ *  4. No `runModelCall`, uma chamada da assinatura que falha (429/401/5xx)
+ *     é REFEITA na reserva e a linha gravada conta o provedor que respondeu;
+ *     sem reserva, o erro ORIGINAL sobe como sempre. E o 400 que na verdade é
+ *     cota estourada ("Subscription Sharing usage limit", #3371) também cai —
+ *     o status sozinho não decide mais sozinho.
  *
- * Sabotagens que confirmam que as guardas vigiam: apagar o ramo da assinatura
- * em `resolveOrgLlmConfig`, remover a trava de refresh ou reintroduzir uma
- * segunda chamada com outra credencial deixa os casos correspondentes vermelhos.
+ * Sabotagens que confirman que as guarda vigiam (previsão escrita antes de
+ * rodar): apagar o ramo da assinatura em `resolveOrgLlmConfig` deixa o caso 2a
+ * vermelho; trocar `userId: null` por `"sistema"` em
+ * `lerLoginCodexRenovandoSeProxima` deixa o caso 3a vermelho; apagar o
+ * `catch` da queda em `runModelCall` deixa o caso 4a vermelho.
  */
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -42,8 +49,12 @@ import { audit } from "@/lib/audit";
 import {
   LlmNotConfiguredError,
   resolveOrgLlmConfig,
+  temChaveDeReserva,
 } from "@/lib/agent-engine/edge/llm/credentials";
-import { createDefaultRegistry, createFakeRegistry } from "@/lib/agent-engine/edge/llm/providers";
+import {
+  createDefaultRegistry,
+  createFakeRegistry,
+} from "@/lib/agent-engine/edge/llm/providers";
 import { runModelCall } from "@/lib/agent-engine/edge/llm/run-model-call";
 import { bufToBytea, encryptKey } from "@/lib/crypto/aes_gcm";
 
@@ -161,12 +172,7 @@ function poolDoSeam(provider: string) {
         rows: [
           {
             // O par tem de ser coerente (#2377): a Anthropic recebe um id dela.
-            llm: {
-              provider,
-              default_model: provider === "anthropic" ? "claude-teste" : "gpt-5-teste",
-              params: {},
-              enabled_models: [],
-            },
+            llm: { provider, default_model: provider === "anthropic" ? "claude-teste" : "gpt-5-teste", params: {}, enabled_models: [] },
             teto: null,
             modo: null,
             efetivo_em: null,
@@ -190,7 +196,9 @@ function poolDoSeam(provider: string) {
 const fabricasOk = createFakeRegistry(undefined, { text: "ok da reserva" });
 const registroOk = fabricasOk.anthropic;
 
-const registroQueFalha = (erro: unknown) => (_apiKey: string, _modelId: string) =>
+const registroQueFalha = (erro: unknown) => (_apiKey: string,
+  _modelId: string,
+) =>
   ({
     specificationVersion: "v3",
     provider: PROVEDOR_POR_ASSINATURA,
@@ -236,8 +244,9 @@ describe("1. a tela oferece e o runtime executa o MESMO id", () => {
   });
 });
 
-describe("2. resolveOrgLlmConfig: assinatura explícita ou erro antigo", () => {
+describe("2. resolveOrgLlmConfig: assinatura → reserva → erro antigo", () => {
   const cfg = { cacheTtl: "1h" } as never;
+  const cfgComReserva = { cacheTtl: "1h", ["openai" + "ApiKey"]: CHAVE_SENTINELA } as never;
 
   it("com a assinatura utilizável, a chamada sai pela assinatura — sem tocar na query de chave", async () => {
     (estado.fake as FakeSupabase).linha = linhaDoLogin();
@@ -254,15 +263,19 @@ describe("2. resolveOrgLlmConfig: assinatura explícita ou erro antigo", () => {
     ).toHaveLength(0);
   });
 
-  it("sem linha utilizável, a seleção da assinatura falha sem usar outra credencial", async () => {
+  it("sem linha utilizável, a chave openai DA EMPRESA assume (a reserva)", async () => {
     estado.fake = new FakeSupabase(); // linha nula: login desconectado
     const { pool, sqls } = poolDaOrg({
       provider: PROVEDOR_POR_ASSINATURA,
       credenciais: [linhaDaReserva()],
     });
 
-    await expect(resolveOrgLlmConfig(pool, cfg, ORG)).rejects.toBeInstanceOf(LlmNotConfiguredError);
-    expect(sqls.filter((s) => s.includes("ai_provider_credentials"))).toHaveLength(0);
+    const config = await resolveOrgLlmConfig(pool, cfg, ORG);
+
+    expect(config.provider).toBe("openai");
+    expect(config.apiKey).toBe(CHAVE_SENTINELA);
+    expect(config.origemDaChave).toBe("credencial_da_organizacao");
+    expect(sqls.filter((s) => s.includes("ai_provider_credentials")).length).toBeGreaterThan(0);
   });
 
   it("sem nenhuma das duas, termina no ERRO ANTIGO (nenhum erro novo é inventado)", async () => {
@@ -270,6 +283,16 @@ describe("2. resolveOrgLlmConfig: assinatura explícita ou erro antigo", () => {
     const { pool } = poolDaOrg({ provider: PROVEDOR_POR_ASSINATURA, credenciais: [] });
 
     await expect(resolveOrgLlmConfig(pool, cfg, ORG)).rejects.toBeInstanceOf(LlmNotConfiguredError);
+  });
+
+  it("temChaveDeReserva é a pergunta da política: true com chave, false sem", async () => {
+    const comChave = poolDaOrg({ credenciais: [linhaDaReserva()] });
+    const semChave = poolDaOrg({ credenciais: [] });
+    expect(await temChaveDeReserva(comChave.pool, cfg, ORG)).toBe(true);
+    expect(await temChaveDeReserva(semChave.pool, cfg, ORG)).toBe(false);
+    // Com a chave vinda do `.env` da instalação a resposta também é `true`:
+    // a reserva é a escada INTEIRA, não só a linha da empresa.
+    expect(await temChaveDeReserva(semChave.pool, cfgComReserva, ORG)).toBe(true);
   });
 });
 
@@ -280,10 +303,9 @@ describe("3. a renovação automática do caminho do agente", () => {
 
     const r = await lerLoginCodexRenovandoSeProxima({ admin: fake as never, orgId: ORG });
 
-    expect(
-      r?.access_token,
-      "a renovação não aconteceu — quem chama ficaria com token vencido",
-    ).toBe("at-rotacionado");
+    expect(r?.access_token, "a renovação não aconteceu — quem chama ficaria com token vencido").toBe(
+      "at-rotacionado",
+    );
     expect(
       vi.mocked(audit).mock.calls.map(([evento]) => evento.actorUserId),
       "quem nunca pediu nada não pode aparecer na auditoria como quem pediu",
@@ -303,14 +325,14 @@ describe("3. a renovação automática do caminho do agente", () => {
 
 describe("4. a queda no runModelCall: a reserva responde e o log conta quem", () => {
   const cfgComReserva = { cacheTtl: "1h", ["openai" + "ApiKey"]: CHAVE_SENTINELA } as never;
+  const cfgSemReserva = { cacheTtl: "1h" } as never;
   // Sem chave DO PRÓPRIO provedor o resolvedor falha ANTES da chamada, e aí não
   // existe linha de `llm_calls` para contar o erro — é o degrau de sempre que falha.
   const cfgDoNativo = { cacheTtl: "1h", ["anthropic" + "ApiKey"]: CHAVE_SENTINELA } as never;
   const erroDeLimite = () => Object.assign(new Error("429 rate limit"), { statusCode: 429 });
 
-  it("a assinatura falha (429) e não consome a chave OpenAI configurada", async () => {
-    estado.fake = new FakeSupabase();
-    (estado.fake as FakeSupabase).linha = linhaDoLogin();
+  it("a assinatura falha (429) e a chamada é REFEITA na reserva", async () => {
+    estado.fake = new FakeSupabase(); // sem linha: a resolução já cai na reserva
     const { pool, inserts } = poolDoSeam(PROVEDOR_POR_ASSINATURA);
     const registro = {
       [PROVEDOR_POR_ASSINATURA]: registroQueFalha(erroDeLimite()),
@@ -319,19 +341,21 @@ describe("4. a queda no runModelCall: a reserva responde e o log conta quem", ()
       fake: registroOk,
     } as never;
 
-    await expect(
-      runModelCall(
-        pool,
-        cfgComReserva,
-        { tenantId: ORG, purpose: "agent_turn", messages: [{ role: "user", content: "oi" }] },
-        { registry: registro },
-      ),
-    ).rejects.toThrow("429");
-    expect(inserts.filter((i) => i.sql.includes("'erro'"))).toHaveLength(1);
-    expect(inserts.find((i) => i.sql.includes("'ok'"))).toBeUndefined();
+    const r = await runModelCall(
+      pool,
+      cfgComReserva,
+      { tenantId: ORG, purpose: "agent_turn", messages: [{ role: "user", content: "oi" }] },
+      { registry: registro },
+    );
+
+    expect(r.provider, "a chamada não caiu na reserva").toBe("openai");
+    const ok = inserts.find((i) => i.sql.includes("'ok'"));
+    expect(ok, "sem linha de sucesso o log mentiria sobre quem respondeu").toBeDefined();
+    expect(ok!.params).toContain("openai");
+    expect(inserts.find((i) => i.sql.includes("'erro'"))).toBeUndefined();
   });
 
-  it("mesmo com chave OpenAI, erro da assinatura sobe sem segunda chamada", async () => {
+  it("sem reserva, o erro ORIGINAL sobe — o mesmo de sempre, sem erro novo", async () => {
     (estado.fake as FakeSupabase).linha = linhaDoLogin(); // assinatura utilizável
     const { pool, inserts } = poolDoSeam(PROVEDOR_POR_ASSINATURA);
     const registro = {
@@ -345,7 +369,7 @@ describe("4. a queda no runModelCall: a reserva responde e o log conta quem", ()
     try {
       await runModelCall(
         pool,
-        cfgComReserva,
+        cfgSemReserva,
         { tenantId: ORG, purpose: "agent_turn", messages: [{ role: "user", content: "oi" }] },
         { registry: registro },
       );
@@ -355,10 +379,39 @@ describe("4. a queda no runModelCall: a reserva responde e o log conta quem", ()
 
     expect(lancou).toBeInstanceOf(Error);
     expect((lancou as Error).message).toContain("429");
-    expect(
-      inserts.find((i) => i.sql.includes("'erro'")),
-      "a falha continua gravada",
-    ).toBeDefined();
+    expect(inserts.find((i) => i.sql.includes("'erro'")), "a falha continua gravada").toBeDefined();
+  });
+
+  it("a assinatura falha com 400 de cota estourada e a chamada cai na reserva (#3371)", async () => {
+    // O incidente de 23/10/2026: o ChatGPT por assinatura devolve HTTP 400 com
+    // "The ChatGPT user has reached their Subscription Sharing usage limit".
+    // A linha de login é OBRIGATÓRIA aqui: sem ela a resolução inicial já cai
+    // na reserva (credentials.ts) e a fábrica da assinatura nem fala — o caso
+    // passaria por vacuidade, com e sem o fix. Com a linha, a falha acontece NA
+    // assinatura e é a política de queda que decide o resto.
+    (estado.fake as FakeSupabase).linha = linhaDoLogin(); // assinatura utilizável
+    const { pool } = poolDoSeam(PROVEDOR_POR_ASSINATURA);
+    const erroDeCota = () =>
+      Object.assign(new Error("The ChatGPT user has reached their Subscription Sharing usage limit"), {
+        statusCode: 400,
+      });
+    const registro = {
+      [PROVEDOR_POR_ASSINATURA]: registroQueFalha(erroDeCota()),
+      openai: registroOk,
+      anthropic: registroOk,
+      fake: registroOk,
+    } as never;
+
+    const r = await runModelCall(
+      pool,
+      cfgComReserva,
+      { tenantId: ORG, purpose: "agent_turn", messages: [{ role: "user", content: "oi" }] },
+      { registry: registro },
+    );
+
+    expect(r.provider, "o 400 de cota estourada não caiu na reserva — o turno ficaria calado").toBe(
+      "openai",
+    );
   });
 
   it("provedor SEM reserva continua falhando como sempre (o freio é por provedor)", async () => {

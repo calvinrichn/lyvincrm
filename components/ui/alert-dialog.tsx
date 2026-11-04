@@ -40,7 +40,7 @@ const AlertDialogContent = React.forwardRef<
         // ⚠️ `translate-x-[-50%] translate-y-[-50%]` FICAM: é a centralização, e
         // ela não pode depender de a animação rodar. Os keyframes animam a
         // mesma propriedade `translate` e terminam no mesmo `-50% -50%`.
-        "ds-modal modal-glass fixed top-[50%] left-[50%] z-50 grid w-[calc(100%-2rem)] max-w-lg translate-x-[-50%] translate-y-[-50%] gap-4 bg-surface-strong p-6 shadow-lg sm:w-full",
+        "ds-modal modal-glass fixed top-[50%] left-[50%] z-50 grid max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] max-w-lg translate-x-[-50%] translate-y-[-50%] gap-4 overflow-y-auto bg-surface-strong p-6 shadow-lg sm:w-full",
         className,
       )}
       {...props}

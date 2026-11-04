@@ -1,6 +1,6 @@
 import { createAdminClient } from "@/lib/supabase/admin";
 import { lerLoginCodexRenovandoSeProxima } from "@/lib/ai/credenciais/login-codex";
-import { OPENAI_CODEX_MODELS_ENDPOINT } from "@/lib/agent-engine/edge/llm/providers";
+import { OPENAI_MODELS_ENDPOINT } from "@/lib/agent-engine/edge/llm/providers";
 import { PROVEDOR_POR_ASSINATURA } from "@/lib/ai/pontos/provedores";
 
 export interface ModeloDaAssinatura {
@@ -26,7 +26,7 @@ export interface ModeloDaAssinatura {
  * sempre — todo "Publicar" respondia `model_not_found` sem que ninguém visse
  * o 403 que causava tudo.
  *
- * O erro carrega o MOTIVO (`http_403`, `formato_de_resposta_desconhecido`,
+ * O erro carrega o MOTIVO (`http_401`, `http_403`, `formato_de_resposta_desconhecido`,
  * `sem_resposta_da_api_de_modelos`) e o status HTTP quando houver; a rota do
  * editor do agente o repassa ao operador. Em NENHUM caminho de falha o espelho
  * `models_available` é tocado: apagar uma lista válida a partir de uma resposta
@@ -47,24 +47,22 @@ export class FalhaAoListarModelosDaAssinatura extends Error {
 /**
  * Busca os modelos que a conta ChatGPT autorizou a listar, sempre no tenant atual.
  *
- * O destino é o endpoint público documentado pelo SIWC (`/v1/models`). Só
- * modelos com `visibility: "list"` entram no seletor; `display_name` é o
- * rótulo e `slug` é o identificador enviado na inferência.
+ * O destino é a API pública oficial `/v1/models`, conforme o fluxo Sign in with
+ * ChatGPT: https://developers.openai.com/siwc/token-sharing-open-source/models-and-inference
+ * A resposta contém `models`; só os itens com `visibility: "list"` são exibidos.
  *
  * `null` continua significando UMA coisa só: não há conta conectada nesta
  * organização. Tudo mais (rede, HTTP fora de 200, formato desconhecido) é
  * `FalhaAoListarModelosDaAssinatura`, visível para quem chamou.
  */
-export async function listarModelosDaAssinatura(
-  orgId: string,
-): Promise<ModeloDaAssinatura[] | null> {
+export async function listarModelosDaAssinatura(orgId: string): Promise<ModeloDaAssinatura[] | null> {
   const admin = createAdminClient();
   const tokens = await lerLoginCodexRenovandoSeProxima({ admin, orgId });
   if (!tokens) return null;
 
   let response: Response;
   try {
-    response = await fetch(OPENAI_CODEX_MODELS_ENDPOINT, {
+    response = await fetch(OPENAI_MODELS_ENDPOINT, {
       headers: { Authorization: `Bearer ${tokens.access_token}` },
       signal: AbortSignal.timeout(10_000),
       redirect: "error",
@@ -76,11 +74,9 @@ export async function listarModelosDaAssinatura(
     throw new FalhaAoListarModelosDaAssinatura("sem_resposta_da_api_de_modelos", { cause });
   }
   if (!response.ok) {
-    // Falha de autorização ou indisponibilidade não é uma lista vazia: mostre
-    // o motivo ao operador e preserve o último espelho válido.
-    throw new FalhaAoListarModelosDaAssinatura(`http_${response.status}`, {
-      status: response.status,
-    });
+    // Erros HTTP precisam continuar visíveis; não podem virar "Conecte a
+    // assinatura" em silêncio.
+    throw new FalhaAoListarModelosDaAssinatura(`http_${response.status}`, { status: response.status });
   }
 
   const body: unknown = await response.json().catch(() => null);
@@ -94,32 +90,24 @@ export async function listarModelosDaAssinatura(
   const rows: unknown[] = body.models;
   const models = rows.flatMap((row: unknown): ModeloDaAssinatura[] => {
     if (!row || typeof row !== "object") return [];
-    const model = row as {
-      slug?: unknown;
-      id?: unknown;
-      display_name?: unknown;
-      visibility?: unknown;
-    };
-    const modelId =
-      typeof model.slug === "string" ? model.slug : typeof model.id === "string" ? model.id : null;
+    const model = row as { slug?: unknown; id?: unknown; display_name?: unknown; visibility?: unknown };
+    const modelId = typeof model.slug === "string" ? model.slug : typeof model.id === "string" ? model.id : null;
     if (!modelId || model.visibility !== "list") return [];
-    return [
-      {
-        provider: PROVEDOR_POR_ASSINATURA,
-        model_id: modelId,
-        display_name: typeof model.display_name === "string" ? model.display_name : modelId,
-        description: null,
-        context_window: null,
-        input_price_per_million_cents: null,
-        output_price_per_million_cents: null,
-        // O endpoint autenticado só lista modelos liberados para uso de chat; a
-        // assinatura os executa pelo mesmo runtime OpenAI com tool calling.
-        supports_tools: true,
-        supports_vision: true,
-        is_default_for_provider: false,
-        deprecated_at: null,
-      },
-    ];
+    return [{
+      provider: PROVEDOR_POR_ASSINATURA,
+      model_id: modelId,
+      display_name: typeof model.display_name === "string" ? model.display_name : modelId,
+      description: null,
+      context_window: null,
+      input_price_per_million_cents: null,
+      output_price_per_million_cents: null,
+      // O endpoint autenticado só lista modelos liberados para uso de chat; a
+      // assinatura os executa pelo mesmo runtime OpenAI com tool calling.
+      supports_tools: true,
+      supports_vision: true,
+      is_default_for_provider: false,
+      deprecated_at: null,
+    }];
   });
 
   // Espelho por organização para a validação SQL de publicação dos agentes.
@@ -143,14 +131,12 @@ export async function listarModelosDaAssinatura(
 /**
  * A MESMA listagem para os call sites onde ela ALIMENTA uma tela, não decide
  * uma ação: a tela de Credenciais desenha a lista e o classificador de modelo
- * acrescenta o que a conta tem. Uma falha da API ali não pode
+ * acrescenta o que a conta tem. Uma falha na consulta SIWC ali não pode
  * derrubar a rota inteira — vira `[]` e log com o MESMO motivo que a rota do
  * editor do agente mostra como erro (#2602: visível, ainda que cada chamada
  * decida o que fazer com a visibilidade).
  */
-export async function listarModelosDaAssinaturaOuVazio(
-  orgId: string,
-): Promise<ModeloDaAssinatura[]> {
+export async function listarModelosDaAssinaturaOuVazio(orgId: string): Promise<ModeloDaAssinatura[]> {
   try {
     return (await listarModelosDaAssinatura(orgId)) ?? [];
   } catch (erro) {

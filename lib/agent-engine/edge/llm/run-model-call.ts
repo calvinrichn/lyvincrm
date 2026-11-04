@@ -16,32 +16,34 @@ import { guardServiceTools } from "@/lib/atendimento/fronteira-server";
  * cacheWriteTokens}. Validado no ai@7 via scripts/smoke-llm.sh (modelo real) —
  * upgrade de major re-valida esses paths pelo mesmo gate (regra dura 16).
  */
-import { generateText, stepCountIs, streamText, type ModelMessage, type ToolSet } from "ai";
-import type pg from "pg";
-import { z } from "zod";
+import { generateText, stepCountIs, streamText, type ModelMessage, type ToolSet } from 'ai';
+import type pg from 'pg';
+import { z } from 'zod';
 
-import { PROVEDOR_POR_ASSINATURA } from "@/lib/ai/pontos/provedores";
-import { PONTO_POR_ID } from "@/lib/ai/pontos/registro";
+import { PROVEDOR_POR_ASSINATURA } from '@/lib/ai/pontos/provedores';
+import { chamarComRetryUnicoEm401 } from '@/lib/ai/pontos/renovacao-da-assinatura';
+import { sincronizarAvisoDaAssinatura } from '@/lib/ai/credenciais/aviso-da-assinatura';
+import { renovarAssinaturaNoTurno } from '@/lib/ai/credenciais/login-codex';
+import { createAdminClient } from '@/lib/supabase/admin';
+import { PONTO_POR_ID } from '@/lib/ai/pontos/registro';
 // O par (provedor, modelo) é a mesma régua em TODOS os caminhos de execução:
 // este seam, a resolução dos pontos, a mídia, o embedding e o runtime do agente
 // importam daqui — não cada um a sua (issue #2377).
-import {
-  ParProvedorModeloInvalidoError,
-  validarParProvedorModelo,
-} from "@/lib/ai/par-provedor-modelo";
-import { scrubMessage } from "@/lib/sentry/scrub";
-import { identificarConteudoBloqueado } from "./conteudo-bloqueado";
+import { ParProvedorModeloInvalidoError, validarParProvedorModelo } from '@/lib/ai/par-provedor-modelo';
+import { decidirQuedaDoProvedor } from '@/lib/ai/pontos/reserva-da-assinatura';
+import { scrubMessage } from '@/lib/sentry/scrub';
+import { identificarConteudoBloqueado } from './conteudo-bloqueado';
 
-import type { Logger } from "../../obs/logger";
-import { decidirParaOSeam, marcarEconomicoQueFalhou } from "./binding-do-ponto";
+import type { Logger } from '../../obs/logger';
+import { decidirParaOSeam, marcarEconomicoQueFalhou } from './binding-do-ponto';
 import {
   resolveOrgLlmConfig,
+  temChaveDeReserva,
   type LlmEdgeConfig,
-  type LlmResolveOverride,
   type OrcamentoDaOrg,
   type OrgLlmConfig,
   type OrigemDaChaveLlm,
-} from "./credentials";
+} from './credentials';
 import {
   AVISO_CORPO,
   AVISO_TITULO,
@@ -57,29 +59,30 @@ import {
   LIMIAR_PADRAO_PCT,
   SQL_ORCAMENTO,
   type ChaveDeOrcamento,
-} from "./orcamento";
-import { costCents } from "./pricing";
-import { chaveDeOrcamentoDaInstalacao } from "../../../instalacao/comportamento";
-import { cobrancaLigadaComMemo } from "../../../instalacao/modulos";
-import { createDefaultRegistry, type ProviderRegistry } from "./providers";
-import { buildStablePrefix } from "./stable-prefix";
+} from './orcamento';
+import { custoTerraPorPassos, costCents, gravacaoDeUmaHora } from './pricing';
+import { custoDoModeloForaDoMotor } from './pricing-do-catalogo';
+import { chaveDeOrcamentoDaInstalacao } from '../../../instalacao/comportamento';
+import { cobrancaLigadaComMemo } from '../../../instalacao/modulos';
+import { createDefaultRegistry, type ProviderRegistry } from './providers';
+import { buildStablePrefix } from './stable-prefix';
 import {
   degrauDoEnderecoProprio,
   prazoLegivel,
   RECUSA_A_PARTIR_DE,
-} from "./prazo-do-endereco-proprio";
+} from './prazo-do-endereco-proprio';
 
 // Call sites FORA da camada importam os tipos daqui — nunca de 'ai' direto
 // (o seam é a única porta). `tool` idem: é como o agente define ToolSet sem
 // tocar no SDK.
-export { tool } from "ai";
-export type { ModelMessage, ToolSet } from "ai";
-export type { LlmEdgeConfig } from "./credentials";
-export { llmEdgeConfigFromEnv, LlmNotConfiguredError } from "./credentials";
+export { tool } from 'ai';
+export type { ModelMessage, ToolSet } from 'ai';
+export type { LlmEdgeConfig } from './credentials';
+export { llmEdgeConfigFromEnv, LlmNotConfiguredError } from './credentials';
 
 /** Teto mensal da org esgotado — runs recusados ANTES do provider (zero tokens). */
 export class LlmBudgetExceededError extends Error {
-  override readonly name = "llm_budget_exceeded";
+  override readonly name = 'llm_budget_exceeded';
   /**
    * Veto PERMANENTE de negócio, não incidente de sistema — tentar de novo daqui
    * a um minuto dá o mesmo resultado, porque o gasto não diminui sozinho.
@@ -93,7 +96,7 @@ export class LlmBudgetExceededError extends Error {
   readonly terminal = true;
   /** `motivo` só muda no teto do PLANO (`MOTIVO_TETO_DO_PLANO`); o padrão é o do orçamento da org. */
   constructor(
-    motivo = "orçamento mensal de IA da organização atingido — chamada recusada antes de sair byte para o provedor; ajuste o teto em Uso de IA › Orçamento, desligue a proteção, ou aguarde a virada do mês (agent_inbox_items kind=budget_exceeded)",
+    motivo = 'orçamento mensal de IA da organização atingido — chamada recusada antes de sair byte para o provedor; ajuste o teto em Uso de IA › Orçamento, desligue a proteção, ou aguarde a virada do mês (agent_inbox_items kind=budget_exceeded)',
   ) {
     super(motivo);
   }
@@ -101,7 +104,7 @@ export class LlmBudgetExceededError extends Error {
 
 /** Provider da config sem entrada no registry — erro de config, nunca fallback. */
 export class LlmProviderUnknownError extends Error {
-  override readonly name = "llm_provider_unknown";
+  override readonly name = 'llm_provider_unknown';
   constructor(provider: string) {
     super(`provider LLM desconhecido na config da org: ${provider}`);
   }
@@ -109,7 +112,7 @@ export class LlmProviderUnknownError extends Error {
 
 /** Modelo pedido fora de enabled_models da org. */
 export class LlmModelNotEnabledError extends Error {
-  override readonly name = "llm_model_not_enabled";
+  override readonly name = 'llm_model_not_enabled';
   constructor(model: string) {
     super(`modelo não habilitado para a org (enabled_models): ${model}`);
   }
@@ -135,10 +138,10 @@ export class LlmModelNotEnabledError extends Error {
  * frase como motivo.
  */
 export class LlmEnderecoExigeChaveDaEmpresaError extends Error {
-  override readonly name = "llm_endereco_exige_chave_da_empresa";
+  override readonly name = 'llm_endereco_exige_chave_da_empresa';
   constructor() {
     super(
-      "o endereço de IA configurado para esta empresa só é usado com a chave dela, e ela não tem chave cadastrada para este provedor — a chave da instalação não é enviada a endereço escolhido pela empresa; cadastre a chave da empresa em Agente de IA › Provedores, ou tire o endereço próprio para voltar ao provedor padrão da instalação",
+      'o endereço de IA configurado para esta empresa só é usado com a chave dela, e ela não tem chave cadastrada para este provedor — a chave da instalação não é enviada a endereço escolhido pela empresa; cadastre a chave da empresa em Agente de IA › Provedores, ou tire o endereço próprio para voltar ao provedor padrão da instalação',
     );
   }
 }
@@ -148,7 +151,7 @@ export class LlmEnderecoExigeChaveDaEmpresaError extends Error {
  * dedup: o aviso usa `kind='other'` sem referência (ver `recusarEndereco…`).
  */
 export const TITULO_ENDERECO_SEM_CHAVE_DA_EMPRESA =
-  "A IA recusou usar o endereço próprio desta empresa sem a chave dela";
+  'A IA recusou usar o endereço próprio desta empresa sem a chave dela';
 
 /**
  * O título da fase de AVISO — antes do prazo, a chamada SEGUE, e dizer
@@ -156,7 +159,8 @@ export const TITULO_ENDERECO_SEM_CHAVE_DA_EMPRESA =
  * separa a dedup: o aviso do prazo e a recusa de depois são dois itens, e é
  * assim que a Central conta a história em vez de sobrescrevê-la.
  */
-export const TITULO_ENDERECO_SEM_CHAVE_PRAZO = `A IA vai deixar de usar o endereço próprio desta empresa sem a chave dela em ${prazoLegivel()}`;
+export const TITULO_ENDERECO_SEM_CHAVE_PRAZO =
+  `A IA vai deixar de usar o endereço próprio desta empresa sem a chave dela em ${prazoLegivel()}`;
 
 /** O corpo do aviso — só o HOST do endereço, nunca a URL inteira. */
 export function corpoDoAvisoDeEnderecoSemChave(d: {
@@ -164,12 +168,12 @@ export function corpoDoAvisoDeEnderecoSemChave(d: {
   provider: string;
   baseUrl: string;
   /** `avisa` antes do prazo (a chamada seguiu), `recusa` depois dele. */
-  degrau: "avisa" | "recusa";
+  degrau: 'avisa' | 'recusa';
 }): string {
   const ponto = PONTO_POR_ID.get(d.purpose)?.rotulo ?? d.purpose;
   // Só o host: uma URL pode carregar usuário e senha (`https://u:s@host`) ou um
   // token na query, e este corpo é lido por qualquer pessoa da equipe.
-  let destino = "um endereço próprio";
+  let destino = 'um endereço próprio';
   try {
     destino = `um endereço próprio (${new URL(d.baseUrl).host})`;
   } catch {
@@ -180,7 +184,7 @@ export function corpoDoAvisoDeEnderecoSemChave(d: {
     `mas esta empresa não tem chave de ${d.provider} cadastrada e validada. ` +
     `A chave de IA da instalação — a que paga a conta de todas as empresas deste servidor — ` +
     `não é enviada a um endereço escolhido por uma empresa. ` +
-    (d.degrau === "recusa"
+    (d.degrau === 'recusa'
       ? `A chamada foi recusada antes de sair. Enquanto isso não for corrigido, as chamadas desse ponto ` +
         `continuam recusadas; quando o ponto faz parte do atendimento, o agente deixa de responder aos ` +
         `clientes desta empresa. `
@@ -212,13 +216,13 @@ const paramsSchema = z
  */
 export const TETO_DE_SAIDA_PADRAO = 4096;
 
-export function tetoDeSaida(
-  daOrganizacao: number | undefined,
-  daChamada: number | undefined,
-): number {
+export function tetoDeSaida(daOrganizacao: number | undefined, daChamada: number | undefined): number {
   const base = daOrganizacao ?? TETO_DE_SAIDA_PADRAO;
   return daChamada === undefined ? base : Math.min(base, daChamada);
 }
+
+/** Provedores em que `reasoning: 'none'` foi conferido contra a API real (#2904). */
+const PROVEDORES_COM_RACIOCINIO_NENHUM_MEDIDO: ReadonlySet<string> = new Set(['anthropic', 'openai']);
 
 export interface RunModelCallInput {
   tenantId: string;
@@ -264,13 +268,24 @@ export interface RunModelCallInput {
   pararQuando?: () => boolean;
   /** Teto por chamada auxiliar; nunca aumenta o limite configurado pela organização. */
   maxOutputTokens?: number;
+  /**
+   * Raciocínio pedido NESTA chamada, na opção portátil do AI SDK (`reasoning`).
+   * Cada provedor traduz para o seu campo — a Anthropic desliga o `thinking` (ou
+   * baixa o esforço no modelo que não deixa desligar), a OpenAI manda
+   * `reasoning.effort` — então quem chama não nomeia provedor.
+   *
+   * `'none'` é de quem devolve uma palavra (as classificações): o modelo que
+   * pensa antes dela cobra a espera do cliente e os tokens sem ganho. Ausente =
+   * o padrão do modelo, como sempre foi.
+   */
+  reasoning?: 'none';
   /** Cancelamento propagado pelo chamador; a falha continua registrada em llm_calls. */
   abortSignal?: AbortSignal;
   /**
    * Override de provider/credencial vindo da versão PUBLICADA do agente (Fase
    * 2B) — resolvido no seam, nunca no call site. Sem ele, config da org.
    */
-  llmOverride?: LlmResolveOverride;
+  llmOverride?: import('./credentials').LlmResolveOverride;
 }
 
 export interface RunModelCallDeps {
@@ -298,8 +313,18 @@ export interface RunModelCallDeps {
  */
 export type ResultadoDoModeloDoSeam = Pick<
   Awaited<ReturnType<typeof generateText>>,
-  "text" | "usage" | "response" | "responseMessages" | "steps" | "toolCalls"
+  'text' | 'usage' | 'response' | 'responseMessages' | 'steps' | 'toolCalls' | 'finishReason'
 >;
+
+/**
+ * O `usage` cru do provedor em cada passo do laço de ferramentas — é onde mora a
+ * divisão da gravação de cache por TTL. Sem passos (resposta de um passo só),
+ * vale o `usage` do resultado.
+ */
+export function usosCrusDosPassos(result: { usage: { raw?: unknown }; steps?: ReadonlyArray<{ usage?: { raw?: unknown } }> }): unknown[] {
+  const dosPassos = (result.steps ?? []).map((s) => s.usage?.raw).filter((r) => r !== undefined);
+  return dosPassos.length > 0 ? dosPassos : [result.usage.raw];
+}
 
 /**
  * Texto do aviso de limiar. É PONTEIRO, não retrato: manda ver os números na
@@ -314,10 +339,7 @@ export type ResultadoDoModeloDoSeam = Pick<
  */
 
 /** Só o que a linha de recusa em `llm_calls` grava — quem chama de fora do seam não tem mensagens. */
-type RastroDaChamada = Pick<
-  RunModelCallInput,
-  "tenantId" | "leadId" | "jobId" | "variantId" | "agentId"
->;
+export type RastroDaChamada = Pick<RunModelCallInput, 'tenantId' | 'leadId' | 'jobId' | 'variantId' | 'agentId'>;
 
 /** O que o statement do gate devolve — uma ida ao banco, um snapshot. */
 interface LinhaDoOrcamento {
@@ -389,7 +411,7 @@ export async function aplicarOrcamento(d: EntradaDoGate): Promise<void> {
   // (1) A alavanca de emergência vem antes dos DOIS tetos. Decisão D-9 da
   // cobrança do revendedor: o interruptor único do dono da instalação desliga
   // também o teto do plano — é o bolso dele que os dois protegem.
-  if (d.chave === "off") {
+  if (d.chave === 'off') {
     return;
   }
 
@@ -401,10 +423,10 @@ export async function aplicarOrcamento(d: EntradaDoGate): Promise<void> {
   // levaria junto o orçamento que já existe.
   // Com a cobrança desligada — a instalação de empresa única, quase todas —
   // o statement nem sai: a chave vem do memo de módulos (MEMO_DO_MODULO_MS).
-  if (d.origemDaChave === "chave_da_instalacao" && (await cobrancaLigadaComMemo(d.db))) {
+  if (d.origemDaChave === 'chave_da_instalacao' && (await cobrancaLigadaComMemo(d.db))) {
     const plano = await lerTetoDoPlano(d.db, d.organizationId);
-    if ("indisponivel" in plano) {
-      d.log?.warn("llm: teto do plano não pôde ser lido — a chamada SEGUE sem ele", {
+    if ('indisponivel' in plano) {
+      d.log?.warn('llm: teto do plano não pôde ser lido — a chamada SEGUE sem ele', {
         ...comum,
         causa: plano.indisponivel,
       });
@@ -415,10 +437,10 @@ export async function aplicarOrcamento(d: EntradaDoGate): Promise<void> {
         origemDaChave: d.origemDaChave,
         purpose: d.purpose,
         chave: d.chave,
-      }).acao === "bloquear"
+      }).acao === 'bloquear'
     ) {
       await recusarPorTeto(d, {
-        refKind: "plano",
+        refKind: 'plano',
         titulo: TITULO_TETO_DO_PLANO,
         corpo: CORPO_TETO_DO_PLANO,
         erro: new LlmBudgetExceededError(MOTIVO_TETO_DO_PLANO),
@@ -431,13 +453,13 @@ export async function aplicarOrcamento(d: EntradaDoGate): Promise<void> {
 
   // (3) O orçamento da ORGANIZAÇÃO — o de sempre.
   if (d.orcamentoIndisponivelPorque !== null) {
-    d.log?.warn("llm: orçamento não pôde ser lido — a chamada SEGUE sem teto", {
+    d.log?.warn('llm: orçamento não pôde ser lido — a chamada SEGUE sem teto', {
       ...comum,
       causa: d.orcamentoIndisponivelPorque,
     });
     return;
   }
-  if (d.orcamentoDaConfig.modo === "off") {
+  if (d.orcamentoDaConfig.modo === 'off') {
     return;
   }
 
@@ -450,7 +472,7 @@ export async function aplicarOrcamento(d: EntradaDoGate): Promise<void> {
     ]);
     linha = rows[0];
   } catch (err) {
-    d.log?.warn("llm: consulta de orçamento falhou — a chamada SEGUE sem teto", {
+    d.log?.warn('llm: consulta de orçamento falhou — a chamada SEGUE sem teto', {
       ...comum,
       ...normalizarErro(err),
     });
@@ -459,7 +481,7 @@ export async function aplicarOrcamento(d: EntradaDoGate): Promise<void> {
   if (linha === undefined) {
     // `select` de CTEs escalares sempre devolve uma linha; zero linhas aqui é
     // um mundo que não deveria existir, e nele a resposta segue sendo a frouxa.
-    d.log?.warn("llm: consulta de orçamento não devolveu linha — a chamada SEGUE", comum);
+    d.log?.warn('llm: consulta de orçamento não devolveu linha — a chamada SEGUE', comum);
     return;
   }
 
@@ -477,13 +499,13 @@ export async function aplicarOrcamento(d: EntradaDoGate): Promise<void> {
     avisadoNesteMes: linha.avisado_antes === true,
   });
 
-  if (veredito.acao === "seguir") {
+  if (veredito.acao === 'seguir') {
     return;
   }
-  if (veredito.acao === "avisar_e_seguir") {
+  if (veredito.acao === 'avisar_e_seguir') {
     // O item da Central já foi aberto pelo próprio statement (CTE `avisa`), no
     // mesmo snapshot que decidiu — aqui só sobra o log.
-    d.log?.warn("llm: gasto de IA passou do aviso — a chamada SEGUE", {
+    d.log?.warn('llm: gasto de IA passou do aviso — a chamada SEGUE', {
       ...comum,
       porque: veredito.porque,
       gasto_cents: gastoCents,
@@ -493,7 +515,7 @@ export async function aplicarOrcamento(d: EntradaDoGate): Promise<void> {
   }
 
   await recusarPorTeto(d, {
-    refKind: "ai_budget",
+    refKind: 'ai_budget',
     titulo: BLOQUEIO_TITULO,
     corpo: corpoDoBloqueio(gastoCents, tetoCents),
     erro: new LlmBudgetExceededError(),
@@ -516,7 +538,7 @@ export async function aplicarOrcamento(d: EntradaDoGate): Promise<void> {
 async function recusarPorTeto(
   d: EntradaDoGate,
   r: {
-    refKind: "ai_budget" | "plano";
+    refKind: 'ai_budget' | 'plano';
     titulo: string;
     corpo: string;
     erro: LlmBudgetExceededError;
@@ -558,9 +580,7 @@ async function recusarPorTeto(
     // Gravar a recusa não pode impedir a recusa.
   });
   d.log?.warn(
-    r.refKind === "plano"
-      ? "llm: chamada recusada pelo teto de IA do plano"
-      : "llm: chamada recusada por orçamento",
+    r.refKind === 'plano' ? 'llm: chamada recusada pelo teto de IA do plano' : 'llm: chamada recusada por orçamento',
     {
       organization_id: d.organizationId,
       purpose: d.purpose,
@@ -605,7 +625,7 @@ async function registrarRecusaDeEnderecoSemChave(d: {
   origem: string;
   baseUrl: string;
   /** `avisa` antes do prazo (a chamada segue), `recusa` depois dele. */
-  degrau: "avisa" | "recusa";
+  degrau: 'avisa' | 'recusa';
   log?: Logger;
 }): Promise<LlmEnderecoExigeChaveDaEmpresaError | null> {
   const erro = new LlmEnderecoExigeChaveDaEmpresaError();
@@ -626,9 +646,7 @@ async function registrarRecusaDeEnderecoSemChave(d: {
        )`,
       [
         d.input.tenantId,
-        d.degrau === "recusa"
-          ? TITULO_ENDERECO_SEM_CHAVE_DA_EMPRESA
-          : TITULO_ENDERECO_SEM_CHAVE_PRAZO,
+        d.degrau === 'recusa' ? TITULO_ENDERECO_SEM_CHAVE_DA_EMPRESA : TITULO_ENDERECO_SEM_CHAVE_PRAZO,
         corpoDoAvisoDeEnderecoSemChave({
           purpose: d.purpose,
           provider: d.provider,
@@ -638,21 +656,18 @@ async function registrarRecusaDeEnderecoSemChave(d: {
       ],
     );
   } catch (err) {
-    d.log?.warn(
-      "llm: o aviso da recusa por endereço sem chave da empresa não abriu — a recusa segue",
-      {
-        ...comum,
-        ...normalizarErro(err),
-      },
-    );
+    d.log?.warn('llm: o aviso da recusa por endereço sem chave da empresa não abriu — a recusa segue', {
+      ...comum,
+      ...normalizarErro(err),
+    });
   }
 
-  if (d.degrau === "avisa") {
+  if (d.degrau === 'avisa') {
     // A chamada SEGUE até o prazo: gravar uma linha de FALHA em `llm_calls`
     // para uma chamada que vai acontecer seria mentira na tela de Execuções —
     // ela vira a linha normal da chamada, logo abaixo, como qualquer outra.
     d.log?.warn(
-      "llm: endereço da empresa com a chave da instalação — a chamada SEGUE até o prazo",
+      'llm: endereço da empresa com a chave da instalação — a chamada SEGUE até o prazo',
       { ...comum, recusa_a_partir_de: RECUSA_A_PARTIR_DE },
     );
     return null;
@@ -670,10 +685,7 @@ async function registrarRecusaDeEnderecoSemChave(d: {
     // Gravar a recusa não pode impedir a recusa.
   });
 
-  d.log?.warn(
-    "llm: chamada recusada — endereço escolhido pela empresa com a chave da instalação",
-    comum,
-  );
+  d.log?.warn('llm: chamada recusada — endereço escolhido pela empresa com a chave da instalação', comum);
   return erro;
 }
 
@@ -697,22 +709,16 @@ async function registrarRecusaDeEnderecoSemChave(d: {
 export function cacheDaCauda(
   provider: string,
   maxSteps: number | undefined,
-): { providerOptions?: { anthropic: { cacheControl: { type: "ephemeral"; ttl: "5m" } } } } {
-  if (provider !== "anthropic" || maxSteps === undefined || maxSteps <= 1) return {};
-  return { providerOptions: { anthropic: { cacheControl: { type: "ephemeral", ttl: "5m" } } } };
+): { providerOptions?: { anthropic: { cacheControl: { type: 'ephemeral'; ttl: '5m' } } } } {
+  if (provider !== 'anthropic' || maxSteps === undefined || maxSteps <= 1) return {};
+  return { providerOptions: { anthropic: { cacheControl: { type: 'ephemeral', ttl: '5m' } } } };
 }
 
-export async function runModelCall(
-  db: pg.Pool,
-  cfg: LlmEdgeConfig,
-  input: RunModelCallInput,
-  deps: RunModelCallDeps = {},
-) {
+export async function runModelCall(db: pg.Pool, cfg: LlmEdgeConfig, input: RunModelCallInput, deps: RunModelCallDeps = {}) {
   // O knob do raciocínio da DeepSeek entra pela fábrica: `deepseekThinking` só é
   // lido pela fábrica `deepseek`, então os outros provedores não têm como mudar.
-  const registry =
-    deps.registry ?? createDefaultRegistry({ deepseekThinking: cfg.deepseekThinking });
-  const purpose = input.purpose ?? "agent_turn";
+  const registry = deps.registry ?? createDefaultRegistry({ deepseekThinking: cfg.deepseekThinking });
+  const purpose = input.purpose ?? 'agent_turn';
 
   // A config da org é lida ANTES da decisão porque o resolvedor precisa dela
   // como último degrau da precedência (o padrão, quando ninguém mais opinou).
@@ -722,25 +728,21 @@ export async function runModelCall(
   // só um rótulo de custo e virar decisão. Sem binding configurado, `decisao`
   // reproduz exatamente o comportamento anterior — a origem volta como
   // 'variavel_de_ambiente' ou 'padrao_da_organizacao'.
-  const decisao = await decidirParaOSeam(
-    db,
-    {
-      organizationId: input.tenantId,
-      purpose,
-      modeloDoCallSite: input.model,
-      overrideDoAgente:
-        input.llmOverride === undefined
-          ? null
-          : {
-              provider: input.llmOverride.provider ?? padrao.provider,
-              credentialId: input.llmOverride.credentialId ?? null,
-              model: input.model,
-            },
-      padraoDaOrganizacao: { provider: padrao.provider, defaultModel: padrao.defaultModel },
-      modelosHabilitados: padrao.enabledModels,
-    },
-    deps.log ? { log: deps.log } : {},
-  );
+  const decisao = await decidirParaOSeam(db, {
+    organizationId: input.tenantId,
+    purpose,
+    modeloDoCallSite: input.model,
+    overrideDoAgente:
+      input.llmOverride === undefined
+        ? null
+        : {
+            provider: input.llmOverride.provider ?? padrao.provider,
+            credentialId: input.llmOverride.credentialId ?? null,
+            model: input.model,
+          },
+    padraoDaOrganizacao: { provider: padrao.provider, defaultModel: padrao.defaultModel },
+    modelosHabilitados: padrao.enabledModels,
+  }, deps.log ? { log: deps.log } : {});
 
   // Só re-resolve a credencial quando a decisão aponta para OUTRA que não a já
   // carregada — decifrar duas vezes a mesma chave é custo puro no caminho
@@ -758,7 +760,7 @@ export async function runModelCall(
     decisao.provider !== padrao.provider ||
     (decisao.credentialId !== null && decisao.credentialId !== credencialJaCarregada);
 
-  const config = precisaOutraCredencial
+  let config = precisaOutraCredencial
     ? await resolveOrgLlmConfig(db, cfg, input.tenantId, {
         provider: decisao.provider,
         credentialId: decisao.credentialId,
@@ -768,8 +770,8 @@ export async function runModelCall(
   const modeloDecidido = decisao.modelId;
   if (modeloDecidido === null || modeloDecidido === undefined) {
     throw new Error(
-      "modelo LLM não definido — configure o ponto no painel de provedores, " +
-        "organizations.settings.llm.default_model, ou passe input.model",
+      'modelo LLM não definido — configure o ponto no painel de provedores, ' +
+        'organizations.settings.llm.default_model, ou passe input.model',
     );
   }
   // `model`/`origem` podem mudar UMA vez: quando o modelo econômico do
@@ -787,7 +789,7 @@ export async function runModelCall(
   // carrega o motivo pronto para a tela de Execuções.
   const par = validarParProvedorModelo(config.provider, model);
   if (!par.valido) {
-    deps.log?.error("llm: par provedor+modelo recusado antes de sair byte", {
+    deps.log?.error('llm: par provedor+modelo recusado antes de sair byte', {
       organization_id: input.tenantId,
       purpose,
       provider: config.provider,
@@ -806,9 +808,7 @@ export async function runModelCall(
   }
   const parsedParams = paramsSchema.safeParse(config.params);
   if (!parsedParams.success) {
-    throw new Error(
-      "params inválidos em organizations.settings.llm.params — corrija a config da org",
-    );
+    throw new Error('params inválidos em organizations.settings.llm.params — corrija a config da org');
   }
   const { temperature, topP, topK, maxOutputTokens } = parsedParams.data;
 
@@ -835,7 +835,7 @@ export async function runModelCall(
   // até `RECUSA_A_PARTIR_DE` a chamada SEGUE e o aviso na Central traz a DATA;
   // a partir dela, a recusa entra sem ninguém precisar reabrir o assunto.
   // A regra e o relógio injetável moram em `./prazo-do-endereco-proprio.ts`.
-  if (decisao.baseUrl && config.origemDaChave === "chave_da_instalacao") {
+  if (decisao.baseUrl && config.origemDaChave === 'chave_da_instalacao') {
     const erroOuNulo = await registrarRecusaDeEnderecoSemChave({
       db,
       input,
@@ -859,8 +859,10 @@ export async function runModelCall(
   // valor inventado numa tabela de auditoria é pior que a linha faltando.
   // Continua ANTES de qualquer byte ao provedor, que é a propriedade que
   // importa: bloqueio custa zero token.
-  // O mesmo gate, para QUALQUER provedor explicitamente selecionado nesta
-  // chamada (mesma organização, mesmo purpose e mesmo teto).
+  // O mesmo gate, para QUALQUER provedor que vá falar nesta chamada —
+  // inclusive a reserva que a assinatura pode acionar mais abaixo (mesma
+  // organização, mesmo purpose, mesmo teto: recusar na assinatura e deixar a
+  // reserva passar seria o mesmo furo de antes, com outro nome).
   const gateDeOrcamento = async (cfgUsada: OrgLlmConfig): Promise<void> =>
     aplicarOrcamento({
       db,
@@ -872,7 +874,7 @@ export async function runModelCall(
       // a cada chamada, porque é aqui que a decisão acontece — um snapshot no
       // boot faria o kill switch da tela só valer depois de reiniciar o worker
       // (issue #1034). Sem banco lido nesta vida do processo, isto é o de hoje.
-      chave: chaveDeOrcamentoDaInstalacao(cfg.budgetEnforcement ?? "on"),
+      chave: chaveDeOrcamentoDaInstalacao(cfg.budgetEnforcement ?? 'on'),
       // Teto do PLANO só vale para a chave da instalação (PR 2 da cobrança): a de cada uso decide.
       origemDaChave: cfgUsada.origemDaChave,
       purpose,
@@ -891,15 +893,17 @@ export async function runModelCall(
   const prefix = buildStablePrefix({
     system: input.system,
     tools: input.tools,
-    cacheTtl: cfg.cacheTtl ?? "1h",
+    cacheTtl: cfg.cacheTtl ?? '1h',
   });
 
   let startedAt = Date.now();
   let result: Awaited<ReturnType<typeof generateText>>;
 
-  // A MESMA chamada, em qualquer config: separar em função evita duplicar a
-  // montagem de prompts, ferramentas e limites entre os provedores.
-  const chamarCom = async (cfgUsada: OrgLlmConfig, fabrica: typeof factory) => {
+  // A MESMA chamada, em qualquer config: separar em função é o que permite a
+  // assinatura ser refeita com a reserva SEM copiar o corpo (duas cópias do
+  // `generateText` são duas cópias que um dia divergem — e a divergência seria
+  // invisível, porque só uma delas rodaria).
+  const chamarCom = async (cfgUsada: OrgLlmConfig, fabrica: (typeof factory)) => {
     const opcoesBase = {
       // `decisao.baseUrl` só é preenchido quando o painel apontou um endpoint
       // (gateway OpenAI-compatível, ou modelo local). Providers canônicos
@@ -928,8 +932,8 @@ export async function runModelCall(
       // o contrato síncrono do motor e capturar responseMessages dos tool calls.
       // O AI SDK devolve um `NoOutputGeneratedError` genérico quando o stream
       // só contém um erro. Guardamos o evento original para preservar status e
-      // mensagem do provedor — o registro da chamada e a tela de Execuções
-      // precisam explicar a falha real.
+      // mensagem do provedor — a classificação e a reserva precisam reconhecer
+      // 401/429, e a tela de Execuções precisa explicar a falha real.
       let erroOriginalDoStream: unknown = null;
       const streamed = streamText({
         ...opcoesBase,
@@ -944,8 +948,13 @@ export async function runModelCall(
       let steps: Awaited<typeof streamed.steps>;
       let responseMessages: Awaited<typeof streamed.responseMessages>;
       let toolCalls: Awaited<typeof streamed.toolCalls>;
+      // `finishReason` ('stop' | 'length' | 'tool-calls' | ...). O
+      // ramo da assinatura monta o resultado à mão, então sem ele aqui o campo
+      // FALTARIA no runtime (generateText devolve sozinho) e a detecção de
+      // saída truncada ('length') cegaria exatamente no provedor de assinatura.
+      let finishReason: Awaited<typeof streamed.finishReason>;
       try {
-        [text, usage, response, steps, responseMessages, toolCalls] = await Promise.all([
+        [text, usage, response, steps, responseMessages, toolCalls, finishReason] = await Promise.all([
           streamed.text,
           streamed.usage,
           streamed.response,
@@ -953,6 +962,7 @@ export async function runModelCall(
           streamed.responseMessages,
           // Lido por quem pede UMA ferramenta (propostas, valor da conversa).
           streamed.toolCalls,
+          streamed.finishReason,
         ]);
       } catch (erroDoSdk) {
         throw erroOriginalDoStream ?? erroDoSdk;
@@ -971,6 +981,7 @@ export async function runModelCall(
         responseMessages,
         steps,
         toolCalls,
+        finishReason,
       } satisfies ResultadoDoModeloDoSeam;
       return resultadoDoStream as unknown as Awaited<ReturnType<typeof generateText>>;
     }
@@ -981,14 +992,172 @@ export async function runModelCall(
       topP,
       topK,
       maxOutputTokens: tetoDeSaida(maxOutputTokens, input.maxOutputTokens),
+      // Só onde o `'none'` foi aceito pela API real (#2904). Nos de Chat Completions
+      // (OpenRouter, Requesty, personalizado) o SDK manda `reasoning_effort` para
+      // qualquer modelo; no Gemini 2.5 Pro vira `thinkingBudget: 0`, que o Google
+      // documenta como recusado, e no 3.x Pro, `thinkingLevel: "minimal"`. Uma recusa
+      // derrubaria a classificação em todo turno. Entram com a medição deles.
+      ...(input.reasoning !== undefined && PROVEDORES_COM_RACIOCINIO_NENHUM_MEDIDO.has(cfgUsada.provider)
+        ? { reasoning: input.reasoning }
+        : {}),
     });
+  };
+
+  /**
+   * O 401 DO TURNO RENOVE ANTES DE CAIR (#3371, fatia 4).
+   *
+   * `chamarComRetryUnicoEm401` existia em `lib/ai/pontos/renovacao-da-assinatura.ts`
+   * e **não tinha chamador de produção** — só os testes dele. Consequência medida
+   * em produção (cliente Obralivre): o access_token vencia, todo turno recebia
+   * `401 · Provided authentication token is expired`, a chamada caía na política
+   * de reserva e o cliente ficou ~26 h sem resposta, com cota sobrando.
+   *
+   * Agora, no caminho REAL do provedor de assinatura: um 401 → renova UMA vez pelo
+   * mesmo caminho do botão de revalidar (`renovarAssinaturaNoTurno`, com a trava
+   * de banco) → tenta UMA vez. Segundo 401 é devolvido como está e cai na política
+   * de reserva que já existe — nada de laço aqui: o único lugar onde este seam
+   * insiste é o degrau econômico do classificador, que é outro assunto.
+   *
+   * `recusaDaRenovacao` guarda o PORQUÊ da recusa (fatia 3): é ele que vira o
+   * aviso único na Central (fatia 2) quando a conta precisa ser reconectada.
+   */
+  // Objeto e não `let`: o valor é escrito dentro do callback da renovação e lido
+  // depois, no catch — e é a leitura DEPOIS que decide o aviso da Central.
+  const renovacaoDoTurno: { recusa: string | null } = { recusa: null };
+  // O par tentativa/resposta do seam. Anotado porque o genérico de
+  // `chamarComRetryUnicoEm401` inferiria só o ramo de SUCESSO e recusaria o de
+  // erro — o tipo é o mesmo objeto, o retry único é que é o contrato.
+  type TentativaDaAssinatura =
+    | { ok: true; resultado: Awaited<ReturnType<typeof generateText>> }
+    | { ok: false; erro: unknown };
+  const chamarComRenovacaoNo401 = async (
+    cfgUsada: OrgLlmConfig,
+    fabrica: typeof factory,
+  ): Promise<Awaited<ReturnType<typeof generateText>>> => {
+    const { corpo, tentativas } = await chamarComRetryUnicoEm401<TentativaDaAssinatura>({
+      tentar: async () => {
+        try {
+          return {
+            status: 200,
+            corpo: { ok: true as const, resultado: await chamarCom(cfgUsada, fabrica) },
+          };
+        } catch (erro) {
+          // O status do provedor, e não uma classe de erro: é o 401 que decide.
+          return { status: normalizarErro(erro).http_status ?? 0, corpo: { ok: false as const, erro } };
+        }
+      },
+      renovarApos401: async () => {
+        const r = await renovarAssinaturaNoTurno({
+          admin: createAdminClient(),
+          orgId: input.tenantId,
+        });
+        if (r.ok) {
+          deps.log?.warn('llm: a assinatura respondeu 401 — login renovado no meio do turno', {
+            organization_id: input.tenantId,
+            purpose,
+            provider: cfgUsada.provider,
+            model,
+          });
+          return;
+        }
+        const motivo = r.motivoDetalhe ? `${r.motivo}:${r.motivoDetalhe}` : r.motivo;
+        // Só recusa de LOGIN vira aviso de conta desconectada. `em_curso` (outro
+        // processo renovando dentro da trava) e `modulo_desligado` não dizem nada
+        // sobre a conta — anunciá-la desconectada mandaria reconectar uma conta boa.
+        if (r.motivo === 'falha' || r.motivo === 'nao_encontrada') {
+          renovacaoDoTurno.recusa = motivo;
+        }
+        deps.log?.error('llm: a assinatura respondeu 401 e a renovação foi RECUSADA', {
+          organization_id: input.tenantId,
+          purpose,
+          provider: cfgUsada.provider,
+          model,
+          motivo,
+        });
+      },
+    });
+    if (corpo.ok) {
+      if (tentativas > 1) {
+        deps.log?.warn('llm: a chamada seguiu depois de renovar o login da assinatura', {
+          organization_id: input.tenantId,
+          purpose,
+          tentativas,
+        });
+      }
+      return corpo.resultado;
+    }
+    throw corpo.erro;
+  };
+
+  /**
+   * A QUEDA DA ASSINATURA (#1639, item 3) — a metade que faltava da política.
+   *
+   * `decidirQuedaDoProvedor` já existe e é pura; o que faltava era respondê-lo:
+   * `temChaveDeReserva` pergunta à MESMA escada de resolução se a chave `openai`
+   * da empresa existe. Devolve a config da reserva quando a política manda cair,
+   * e `null` quando o desfecho é o de sempre — o erro ORIGINAL é relançado, sem
+   * um erro novo inventado no lugar dele.
+   */
+  const reservaParaAFalha = async (falha: unknown): Promise<OrgLlmConfig | null> => {
+    // O freio do provedor está DENTRO de decidirQuedaDoProvedor: nativo que
+    // falhou continua falhando como sempre. Aqui só evitamos a pergunta ao
+    // banco quando ela não vai ser ouvida.
+    if (config.provider !== PROVEDOR_POR_ASSINATURA) return null;
+    // Abort não é recusa de credencial: a pessoa cancelou, ou o worker parou.
+    if (input.abortSignal?.aborted) return null;
+    // `error_message` já vem redigida (chaves/Bearer fora) — e é só ela que a
+    // classificação usa, para separar "token expirado" de "sem autorização".
+    const { http_status: status, error_message: detalhe } = normalizarErro(falha);
+    const temReserva = await temChaveDeReserva(db, cfg, input.tenantId);
+    const decisaoDaQueda = decidirQuedaDoProvedor({
+      provider: config.provider,
+      status,
+      detalhe,
+      temChaveDeReserva: temReserva,
+    });
+    if (decisaoDaQueda === null || decisaoDaQueda.acao !== 'tentar_reserva') return null;
+    try {
+      return await resolveOrgLlmConfig(db, cfg, input.tenantId, {
+        provider: decisaoDaQueda.provedorDeReserva,
+        credentialId: null,
+      });
+    } catch {
+      // A reserva existia na pergunta e sumiu na resolução (revogou no meio da
+      // chamada). Errar com o erro ORIGINAL é dizer a verdade ao operador.
+      return null;
+    }
   };
 
   try {
     input.abortSignal?.throwIfAborted();
     // `system` aceita SystemModelMessage (com providerOptions de cache) — igual
     // em v6 e v7 (smoke prova que o cacheControl continua virando cache_control).
-    result = await chamarCom(config, factory);
+    try {
+      result =
+        config.provider === PROVEDOR_POR_ASSINATURA
+          ? await chamarComRenovacaoNo401(config, factory)
+          : await chamarCom(config, factory);
+    } catch (falhaDaAssinatura) {
+      const reserva = await reservaParaAFalha(falhaDaAssinatura);
+      if (reserva === null) throw falhaDaAssinatura;
+      const fabricaDaReserva = registry[reserva.provider];
+      // Sem fábrica para a reserva (registry de teste, provedor removido):
+      // o erro original é o que interessa, e ele não muda de mão.
+      if (fabricaDaReserva === undefined) throw falhaDaAssinatura;
+      // A troca ANTES da nova tentativa: se a reserva também falhar, a linha de
+      // `llm_calls` grava o provedor que de fato falhou por último, e não o que
+      // a chamada começou a falar.
+      config = reserva;
+      await gateDeOrcamento(reserva);
+      deps.log?.warn('llm: assinatura indisponível — chamada caiu na reserva', {
+        organization_id: input.tenantId,
+        purpose,
+        provider: reserva.provider,
+        model,
+        origem_da_escolha: decisao.origem,
+      });
+      result = await chamarCom(reserva, fabricaDaReserva);
+    }
   } catch (err) {
     err = identificarConteudoBloqueado(err) ?? err;
     // ─── A LINHA QUE FALTAVA ────────────────────────────────────────────────
@@ -1013,11 +1182,11 @@ export async function runModelCall(
     const vaiParaAReservaDoModelo =
       reservaDoModelo !== undefined &&
       fabricaAtual !== undefined &&
-      (codigoDaFalha === "modelo_inexistente" || statusDaFalha === 403) &&
+      (codigoDaFalha === 'modelo_inexistente' || statusDaFalha === 403) &&
       !(err instanceof LlmBudgetExceededError) &&
       input.abortSignal?.aborted !== true &&
       (config.enabledModels.length === 0 || config.enabledModels.includes(reservaDoModelo.modelId));
-    const origemDaFalha = vaiParaAReservaDoModelo ? "economico_coberto_pela_reserva" : origem;
+    const origemDaFalha = vaiParaAReservaDoModelo ? 'economico_coberto_pela_reserva' : origem;
     await registrarFalha(db, {
       input,
       purpose,
@@ -1029,6 +1198,25 @@ export async function runModelCall(
     }).catch(() => {
       // O log da falha não pode causar uma segunda falha.
     });
+    // ─── O AVISO QUE A CENTRAL NÃO TINHA (#3371, fatia 2) ─────────────────────
+    //
+    // 401 com sinal de expiração + renovação RECUSADA = a conta desconectou e
+    // ninguém vai saber. Foi assim que o cliente Obralivre passou ~26 h com 107
+    // turnos recusados e a Central de avisos VAZIA. Um item por incidente (a
+    // regra pura + o índice único da migration 9027), aberto aqui e fechado
+    // sozinho pela rota do login novo. Best-effort: o turno já falhou, o aviso
+    // não pode virar uma segunda falha.
+    if (
+      config.provider === PROVEDOR_POR_ASSINATURA &&
+      statusDaFalha === 401 &&
+      renovacaoDoTurno.recusa !== null
+    ) {
+      await sincronizarAvisoDaAssinatura(createAdminClient(), {
+        organizationId: input.tenantId,
+        conectada: false,
+        recusa: renovacaoDoTurno.recusa,
+      }).catch(() => 'falhou');
+    }
     const camposDaFalha = {
       organization_id: input.tenantId,
       purpose,
@@ -1038,14 +1226,14 @@ export async function runModelCall(
       ...normalizarErro(err),
     };
     if (!vaiParaAReservaDoModelo || reservaDoModelo === undefined || fabricaAtual === undefined) {
-      deps.log?.error("llm: chamada falhou", camposDaFalha);
+      deps.log?.error('llm: chamada falhou', camposDaFalha);
       throw err;
     }
-    deps.log?.warn("llm: chamada falhou", camposDaFalha);
+    deps.log?.warn('llm: chamada falhou', camposDaFalha);
     // Os próximos turnos desta organização param de tentar este econômico por
     // um tempo — senão cada classificação pagaria a recusa antes da reserva.
     marcarEconomicoQueFalhou(input.tenantId, config.provider, model, Date.now());
-    deps.log?.warn("llm: o modelo econômico falhou — repetindo no modelo de antes", {
+    deps.log?.warn('llm: o modelo econômico falhou — repetindo no modelo de antes', {
       organization_id: input.tenantId,
       purpose,
       modelo_economico: model,
@@ -1067,7 +1255,7 @@ export async function runModelCall(
         latencyMs: Date.now() - startedAt,
         erro: errDaReserva,
       }).catch(() => {});
-      deps.log?.error("llm: chamada falhou", {
+      deps.log?.error('llm: chamada falhou', {
         organization_id: input.tenantId,
         purpose,
         provider: config.provider,
@@ -1080,16 +1268,40 @@ export async function runModelCall(
   }
   const latencyMs = Date.now() - startedAt;
 
+  const cacheWriteTokens = result.usage.inputTokenDetails.cacheWriteTokens ?? 0;
+  const cacheWrite1hTokens = gravacaoDeUmaHora(usosCrusDosPassos(result), cacheWriteTokens);
   const usage = {
     inputTokens: result.usage.inputTokens ?? 0,
     outputTokens: result.usage.outputTokens ?? 0,
     cacheReadTokens: result.usage.inputTokenDetails.cacheReadTokens ?? 0,
-    cacheWriteTokens: result.usage.inputTokenDetails.cacheWriteTokens ?? 0,
+    cacheWriteTokens,
+    ...(cacheWrite1hTokens !== undefined ? { cacheWrite1hTokens } : {}),
   };
-  // O TTL é o MESMO que gravou o prefixo estável acima: a gravação de cache custa
-  // 1.25× a entrada em 5m e 2× em 1h, e supor a doutrina superfaturaria 60% da
-  // parcela de cache write em quem usa o knob.
-  const cost = costCents(model, usage, cfg.cacheTtl ?? "1h");
+  // A gravação de cache custa 1.25× a entrada em 5m e 2× em 1h. Quando o provedor
+  // diz quanto foi de cada (`cache_creation` da Anthropic), cada parcela vai pela
+  // sua tarifa; senão, vale o TTL que gravou o prefixo estável acima. Cobrar tudo
+  // a 1h superfaturava ~16% do mês (medido contra a fatura em 17/10/2026).
+  //
+  // A tabela estática do motor é a PRIMEIRA verdade. Quando ela não conhece o id
+  // — o caso do provedor PERSONALIZADO, que serve qualquer modelo de qualquer
+  // preço (#3013: 180 chamadas de `openai/gpt-oss-120b` no Groq, custo nulo) —, o
+  // preço da linha sai do catálogo da INSTALAÇÃO (`ai_models`/`ai_pricing`, as
+  // mesmas tabelas que `lib/ai/cost.ts` e `lib/ai/runtime/cost.ts` já consultam).
+  // Sem preço em nenhum dos dois o custo continua `null` — mas com aviso no log,
+  // nunca calado, e nunca um 0 inventado. O caminho dos modelos que já têm linha
+  // na tabela estática não muda uma vírgula: `costCents` segue sendo chamado
+  // primeiro, e só o `null` dele chega aqui.
+  let cost = custoTerraPorPassos(model, result) ?? costCents(model, usage, cfg.cacheTtl ?? '1h');
+  let origemDoCusto: 'catalogo_da_instalacao' | undefined;
+  if (cost === null) {
+    cost = await custoDoModeloForaDoMotor(db, {
+      model,
+      provider: config.provider,
+      usage,
+      log: deps.log,
+    });
+    if (cost !== null) origemDoCusto = 'catalogo_da_instalacao';
+  }
 
   const { rows } = await db.query<{ id: string }>(
     `insert into llm_calls
@@ -1118,7 +1330,7 @@ export async function runModelCall(
   );
 
   // Só métricas — nunca conteúdo de mensagem (PII) nem chave.
-  deps.log?.info("llm: chamada concluída", {
+  deps.log?.info('llm: chamada concluída', {
     organization_id: input.tenantId,
     provider: config.provider,
     model,
@@ -1129,10 +1341,15 @@ export async function runModelCall(
     origem_da_escolha: origem,
     ...usage,
     cost_cents: cost,
+    // Só quando o preço NÃO veio da tabela estática do motor: diz de qual caminho
+    // saiu o número gravado, e é o que um operador procura quando pergunta "de
+    // onde saiu este custo?". Modelo sem preço em lugar nenhum não traz o campo —
+    // o `cost_cents: null` acima somado ao aviso de sem-preço é a marca.
+    ...(origemDoCusto !== undefined ? { custo_origem: origemDoCusto } : {}),
     latency_ms: latencyMs,
   });
   for (const aviso of decisao.avisos) {
-    deps.log?.warn("llm: configuração do ponto tem incoerência", {
+    deps.log?.warn('llm: configuração do ponto tem incoerência', {
       organization_id: input.tenantId,
       purpose,
       aviso,
@@ -1176,12 +1393,7 @@ export function normalizarErro(err: unknown): {
   http_status: number | null;
 } {
   const bloqueio = identificarConteudoBloqueado(err);
-  if (bloqueio)
-    return {
-      error_code: "conteudo_bloqueado",
-      error_message: bloqueio.message,
-      http_status: bloqueio.statusCode ?? null,
-    };
+  if (bloqueio) return { error_code: 'conteudo_bloqueado', error_message: bloqueio.message, http_status: bloqueio.statusCode ?? null };
   const bruto = err instanceof Error ? err.message : String(err);
   const status =
     (err as { statusCode?: number; status?: number })?.statusCode ??
@@ -1194,48 +1406,32 @@ export function normalizarErro(err: unknown): {
   // construímos. Sem este ramo a tela de Execuções mostraria "Não conseguimos
   // classificar esta falha" no caso mais bem explicado do produto.
   if (err instanceof LlmBudgetExceededError) {
-    return {
-      error_code: "orcamento_esgotado",
-      error_message: redigirMensagemDoProvedor(bruto),
-      http_status: null,
-    };
+    return { error_code: 'orcamento_esgotado', error_message: redigirMensagemDoProvedor(bruto), http_status: null };
   }
   // A outra recusa nossa: endereço da empresa com a chave da instalação.
   if (err instanceof LlmEnderecoExigeChaveDaEmpresaError) {
     return {
-      error_code: "endereco_exige_chave_da_empresa",
+      error_code: 'endereco_exige_chave_da_empresa',
       error_message: redigirMensagemDoProvedor(bruto),
       http_status: null,
     };
   }
 
-  let codigo = "erro_desconhecido";
-  if (
-    status === 401 ||
-    status === 403 ||
-    /unauthor|invalid.*api.?key|authentication|incorrect api key/i.test(bruto)
-  ) {
-    codigo = "credencial_recusada";
+  let codigo = 'erro_desconhecido';
+  if (status === 401 || status === 403 || /unauthor|invalid.*api.?key|authentication|incorrect api key/i.test(bruto)) {
+    codigo = 'credencial_recusada';
   } else if (status === 404 || /model.*not.*found|does not exist/i.test(bruto)) {
-    codigo = "modelo_inexistente";
-  } else if (
-    status === 429 ||
-    /rate.?limit|quota|insufficient.*credit|credit balance is too low|no credits remaining/i.test(
-      bruto,
-    )
-  ) {
+    codigo = 'modelo_inexistente';
+  } else if (status === 429 || /rate.?limit|quota|insufficient.*credit|credit balance is too low|no credits remaining/i.test(bruto)) {
     // A Anthropic diz "sem crédito" com 400 ("Your credit balance is too low…"),
     // o mesmo status de um pedido malformado — só a frase distingue. Sem ela a
     // tela de Execuções mostrava "erro desconhecido" no caso mais fácil de
     // resolver (recarregar). A espera pela recarga é da fila: `espera-de-saldo.ts`.
-    codigo = "limite_ou_saldo";
-  } else if (
-    (status !== null && status >= 500) ||
-    /timeout|ECONNREFUSED|fetch failed|network/i.test(bruto)
-  ) {
-    codigo = "provedor_indisponivel";
+    codigo = 'limite_ou_saldo';
+  } else if ((status !== null && status >= 500) || /timeout|ECONNREFUSED|fetch failed|network/i.test(bruto)) {
+    codigo = 'provedor_indisponivel';
   } else if (/tool|function.?call/i.test(bruto)) {
-    codigo = "modelo_sem_ferramentas";
+    codigo = 'modelo_sem_ferramentas';
   }
 
   return {
@@ -1251,7 +1447,7 @@ export function normalizarErro(err: unknown): {
     // apontado por `base_url` — caminho que o painel de provedores abre — pode
     // ecoar no corpo de erro o header de autorização ou o prompt recebido.
     error_message: redigirMensagemDoProvedor(bruto),
-    http_status: typeof status === "number" ? status : null,
+    http_status: typeof status === 'number' ? status : null,
   };
 }
 
@@ -1267,14 +1463,14 @@ export function redigirMensagemDoProvedor(bruto: string): string {
   const semSegredo = bruto
     // Chaves de API dos provedores que este produto fala: `sk-ant-…`,
     // `sk-or-v1-…`, `sk-proj-…`, `sk-…`, e as do Google (`AIza…`).
-    .replace(/\bsk-[A-Za-z0-9_-]{8,}/g, "[CHAVE]")
-    .replace(/\bAIza[A-Za-z0-9_-]{10,}/g, "[CHAVE]")
+    .replace(/\bsk-[A-Za-z0-9_-]{8,}/g, '[CHAVE]')
+    .replace(/\bAIza[A-Za-z0-9_-]{10,}/g, '[CHAVE]')
     // A do Jev (`apikey_<hex>_<hex>`), que não tem `sk-` e aparece solta.
-    .replace(/\bapikey_[A-Za-z0-9_]{16,}/g, "[CHAVE]")
+    .replace(/\bapikey_[A-Za-z0-9_]{16,}/g, '[CHAVE]')
     // O header inteiro, em qualquer caixa, com ou sem `Authorization:` na
     // frente — é assim que ele costuma aparecer ecoado num corpo de erro.
-    .replace(/\b[Bb]earer\s+[A-Za-z0-9._-]{8,}/g, "Bearer [CHAVE]")
-    .replace(/\b(x-api-key|api[-_]?key|authorization)\b\s*[:=]\s*\S+/gi, "$1: [CHAVE]");
+    .replace(/\b[Bb]earer\s+[A-Za-z0-9._-]{8,}/g, 'Bearer [CHAVE]')
+    .replace(/\b(x-api-key|api[-_]?key|authorization)\b\s*[:=]\s*\S+/gi, '$1: [CHAVE]');
   return scrubMessage(semSegredo).slice(0, 500);
 }
 

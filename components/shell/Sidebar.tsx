@@ -4,18 +4,20 @@ import Link from "next/link";
 import { useT } from "@/hooks/i18n/useT";
 import { usePathname } from "next/navigation";
 import { useEffect, useState, useTransition } from "react";
-import { ArrowRight, CaretDoubleLeft, CaretDoubleRight, CaretDown, Gear } from "@/lib/ui/icons";
+import { ArrowRight, BookOpen, CaretDoubleLeft, CaretDoubleRight, CaretDown, Gear } from "@/lib/ui/icons";
 import { cn } from "@/lib/utils";
 import { toggleSidebar } from "@/app/actions/shell/toggleSidebar";
 import { useAuth } from "@/hooks/auth/AuthProvider";
 import { ConnectionHealthDot } from "@/components/connections/ConnectionHealthDot";
 import { ContadorDeCasos } from "@/components/shell/ContadorDeCasos";
 import { ContadorDaFila } from "@/components/shell/ContadorDaFila";
+import { ContadorDeTarefas } from "@/components/shell/ContadorDeTarefas";
 import { VersionFooter } from "@/components/shell/VersionFooter";
 import { LogotipoDoProduto, SimboloDoProduto } from "@/components/branding/MarcaDoProduto";
 import { marcaEhADoProduto } from "@/lib/branding";
 import { useMarcaDaInstalacao } from "@/lib/branding/contexto";
 import { GRUPO_NO_RODAPE, sidebarGroups } from "@/lib/navigation/registry";
+import { usePrefetchPorIntencao } from "@/hooks/navigation/prefetchPorIntencao";
 
 const CHAVE_GRUPOS_FECHADOS = "sidebar-grupos-fechados";
 
@@ -44,6 +46,13 @@ export function SidebarContent({
   const pathname = usePathname();
   const [isPending, startTransition] = useTransition();
   const { user, activeOrg } = useAuth();
+  /**
+   * O menu não prefetcha sozinho (#3170): um render RSC por link do menu (19
+   * destinos × as duas instâncias, lateral e móvel), e eles disputam o servidor
+   * com o render que o clique pediu. O prefetch passa a ser
+   * por intenção (ponteiro/foco) — ver `hooks/navigation/prefetchPorIntencao.ts`.
+   */
+  const intencao = usePrefetchPorIntencao();
   const todos = sidebarGroups(
     user.is_platform_admin && !user.support,
     activeOrg?.role ?? null,
@@ -54,7 +63,21 @@ export function SidebarContent({
   // Configurações sai da área que rola e vai para o rodapé fixo: medido em
   // 1280x768, ele caía fora da dobra mesmo em telas de 1080px.
   const grupos = todos.filter((g) => g.group.id !== GRUPO_NO_RODAPE);
-  const rodape = todos.find((g) => g.group.id === GRUPO_NO_RODAPE)?.group.hub;
+  const grupoDoRodape = todos.find((g) => g.group.id === GRUPO_NO_RODAPE);
+  const rodape = grupoDoRodape?.group.hub;
+  /**
+   * "Ajuda" é o ÚLTIMO item do rodapé fixo (issue #3567), e chega por `href` em
+   * vez de uma segunda lista escrita aqui: a entrada vive no `NAV_CATALOG` com
+   * `sidebar: true`, então atravessa o mesmo filtro de papel, de módulo e de
+   * área personalizada que todo o resto do menu. Um `Link` de Ajuda escrito à
+   * mão aqui faria o link sobreviver a uma empresa que tirou a tela das áreas
+   * dela — e a pessoa cairia num 403 saindo do socorro.
+   *
+   * O comentário NÃO pode citar a tag com os sinais: a cerca
+   * `menu-prefetch-so-por-intencao` lê o TEXTO do arquivo, comentário incluído,
+   * e uma tag de exemplo aqui é indistinguível de um link de verdade para ela.
+   */
+  const ajuda = grupoDoRodape?.items.find((d) => d.href === "/app/ajuda");
 
   /**
    * Grupo fechado é preferência POR NAVEGADOR, não por conta: começa vazio (tudo
@@ -289,8 +312,20 @@ export function SidebarContent({
         mais densidade raspada. A conta é fechada e vale conferir antes de abrir
         o PR: cada linha custa 32px (28px de altura + 4px de `space-y-1`), e
         trocar N destinos do menu por um único link de hub devolve (N-1)×32px.
+        ✅ O RODAPÉ TAMBÉM PESA — e ele não tem hub. O link da Ajuda (#3567) entrou
+        na coluna fixa embaixo: uma linha de 32px (28px de item + `mb-1`) que sai
+        direto da altura desta nav. Medido em 1280×900, o conteúdo daqui NÃO mudou
+        — 744px —, mas a caixa visível caiu de 763 para 731 e o `navegacao.spec.ts`
+        reprovou por 13px. Os 16px devolvidos vieram da MOLDURA, não de item:
+        4px no topo/rodapé desta nav (`p-2` → `px-2 py-1`), 4px no rodapé fixo e
+        2px entre os dois links fixos (`mb-1` → `mb-0.5`). Os `py-1`/`text-sm` de
+        cada destino continuam os mesmos: a regra do hub vale para destino novo,
+        e nenhum destino novo apareceu aqui.
       */}
-      <nav className="flex-1 space-y-2 overflow-y-auto p-2" aria-label={t("Navegação principal")}>
+      <nav
+        className="flex-1 space-y-2 overflow-y-auto px-2 py-1"
+        aria-label={t("Navegação principal")}
+      >
         {grupos.map(({ group, items }, indice) => {
           const tituloId = `nav-grupo-${group.id}`;
           const hubAtivo =
@@ -343,6 +378,7 @@ export function SidebarContent({
                       <li key={item.href}>
                         <Link
                           href={item.href}
+                          {...intencao(item.href)}
                           title={collapsed ? t(item.label) : undefined}
                           aria-current={isActive ? "page" : undefined}
                           onClick={onNavigate}
@@ -363,6 +399,9 @@ export function SidebarContent({
                           )}
                           {item.contador === "casos" && <ContadorDeCasos compacto={collapsed} />}
                           {item.contador === "fila" && <ContadorDaFila compacto={collapsed} />}
+                          {item.contador === "tarefas" && (
+                            <ContadorDeTarefas compacto={collapsed} />
+                          )}
                         </Link>
                       </li>
                     );
@@ -371,6 +410,7 @@ export function SidebarContent({
                     <li>
                       <Link
                         href={group.hub.href}
+                        {...intencao(group.hub.href)}
                         title={collapsed ? t(group.hub.label) : undefined}
                         aria-current={hubAtivo ? "page" : undefined}
                         onClick={onNavigate}
@@ -393,15 +433,16 @@ export function SidebarContent({
           );
         })}
       </nav>
-      <div className="border-t border-border/70 p-2">
+      <div className="border-t border-border/70 px-2 py-1">
         {rodape && (
           <Link
             href={rodape.href}
+            {...intencao(rodape.href)}
             title={collapsed ? t(rodape.label) : undefined}
             aria-current={rodapeAtivo ? "page" : undefined}
             onClick={onNavigate}
             className={cn(
-              "mb-1 flex items-center gap-3 rounded-md px-3 py-1.5 text-sm transition-colors",
+              "mb-0.5 flex items-center gap-3 rounded-md px-3 py-1 text-sm transition-colors",
               rodapeAtivo
                 ? "border border-primary/25 bg-primary/10 font-medium text-primary shadow-xs"
                 : "text-muted-foreground hover:bg-primary/5 hover:text-primary",
@@ -410,6 +451,29 @@ export function SidebarContent({
           >
             <Gear size={18} aria-hidden />
             {!collapsed && <span className="truncate">{t(rodape.label)}</span>}
+          </Link>
+        )}
+        {ajuda && (
+          // Último link do rodapé, como pedido na issue #3567: é o que se
+          // procura quando o resto não respondeu. Mesmas classes do link de
+          // Configurações acima — rodapé com dois pesos diferentes lê-se como
+          // dois assuntos diferentes.
+          <Link
+            href={ajuda.href}
+            {...intencao(ajuda.href)}
+            title={collapsed ? t(ajuda.label) : undefined}
+            aria-current={pathname.startsWith(ajuda.href) ? "page" : undefined}
+            onClick={onNavigate}
+            className={cn(
+              "mb-0.5 flex items-center gap-3 rounded-md px-3 py-1 text-sm transition-colors",
+              pathname.startsWith(ajuda.href)
+                ? "bg-accent text-accent-foreground"
+                : "text-muted-foreground hover:bg-accent/50 hover:text-foreground",
+              collapsed && "justify-center px-2",
+            )}
+          >
+            <BookOpen size={18} aria-hidden />
+            {!collapsed && <span className="truncate">{t(ajuda.label)}</span>}
           </Link>
         )}
         <VersionFooter collapsed={collapsed} onNavigate={onNavigate} />
@@ -461,7 +525,42 @@ export function Sidebar({ collapsed }: { collapsed: boolean }) {
   return (
     <aside
       className={cn(
-        "sticky top-0 z-30 flex h-dvh shrink-0 flex-col border-r border-border/70 bg-surface/85 backdrop-blur-xl transition-[width] duration-base",
+        // ⚠️ `sticky`, e NUNCA `fixed`.
+        //
+        // Com `fixed` a barra sai do fluxo: ela não ocupa lugar nenhum na linha,
+        // e quem afastava o conteúdo era um `md:ml-16`/`md:ml-60` do lado de lá.
+        // Duas medidas para a mesma coisa, em componentes diferentes — e no dia
+        // em que discordassem (largura de 60 com margem de 16), a barra passava
+        // POR CIMA da lista de conversas, escondendo o começo de cada linha.
+        //
+        // Foi assim que apareceu numa instalação real: a barra expandida, com as
+        // etiquetas legíveis, e a lista atrás dela cortada. Um F5 "consertava",
+        // que é a assinatura de servidor e navegador terem pintado estados
+        // diferentes — e `AppShell` e `Sidebar` são ambos `"use client"`.
+        //
+        // `sticky top-0 h-dvh` dá o mesmo efeito visual (a barra não rola com
+        // a página) e ela VOLTA a ocupar lugar: sobra para o conteúdo exatamente
+        // o que ela não usou, e não há segunda medida para discordar.
+        //
+        // `h-dvh` e não `h-screen`: `100vh` é a janela com a barra de endereço
+        // RECOLHIDA, e o navegador nunca corrige esse valor. No tablet entre 768
+        // e 1023px — onde esta barra JÁ aparece, porque a casca a mostra a partir
+        // de `md` — a barra media mais que a janela e o fim dela ficava fora do
+        // alcance. `dvh` acompanha a barra do navegador aparecendo e sumindo.
+        // Princípio 2 de `docs/design-system/screen-flow/07-responsive-strategy.md`.
+        //
+        // O topo e a altura descontam `--faixas-de-cima` (`FaixasDeCima`): as
+        // faixas grudam em `top-0` com z-50, e uma barra em `top-0` passaria
+        // por baixo delas ao rolar — e com `h-dvh` cheio o documento mediria a
+        // tela mais a faixa.
+        //
+        // `shrink-0` porque item de flex encolhe por padrão, e uma barra de 60
+        // espremida para caber é o mesmo defeito por outro caminho.
+        //
+        // `duration-base` em vez do `duration-200` literal: 200ms é o mesmo
+        // número, mas vindo de `--duration-base`. A Lei de movimento fecha a
+        // tabela de durações, e número solto é o que a faz apodrecer.
+        "sticky top-[var(--faixas-de-cima,0px)] z-30 flex h-[calc(100dvh-var(--faixas-de-cima,0px))] shrink-0 flex-col border-r border-border/70 bg-surface/85 backdrop-blur-xl transition-[width] duration-base",
         collapsed ? "w-16" : "w-60",
       )}
     >

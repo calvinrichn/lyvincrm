@@ -3,16 +3,16 @@
  * edge/llm/) onde SDK de vendor é importado. Instância POR CHAMADA com a chave
  * BYOK da org: sem pool global de chave, sem fallback silencioso.
  */
-import { createAnthropic } from "@ai-sdk/anthropic";
-import { createGoogleGenerativeAI } from "@ai-sdk/google";
-import { createOpenAI } from "@ai-sdk/openai";
-import type { LanguageModel } from "ai";
-import { MockLanguageModelV3 } from "ai/test";
+import { createAnthropic } from '@ai-sdk/anthropic';
+import { createGoogleGenerativeAI } from '@ai-sdk/google';
+import { createOpenAI } from '@ai-sdk/openai';
+import type { LanguageModel } from 'ai';
+import { MockLanguageModelV3 } from 'ai/test';
 
-import { PROVEDOR_POR_ASSINATURA } from "@/lib/ai/pontos/provedores";
-import { fetchParaDestinoDaOrganizacao } from "@/lib/automation/destinos-internos-autorizados";
+import { PROVEDOR_POR_ASSINATURA } from '@/lib/ai/pontos/provedores';
+import { fetchParaDestinoDaOrganizacao } from '@/lib/automation/destinos-internos-autorizados';
 
-import { allowlistedFetch, buildAllowlist } from "../egress";
+import { allowlistedFetch, buildAllowlist } from '../egress';
 
 /**
  * provider name → (chave BYOK da org, id do modelo, endpoint opcional) → modelo
@@ -36,23 +36,22 @@ export type ProviderRegistry = Record<
  * de ter escolhido o provider anthropic. Se uma org precisar de proxy/baseURL custom, é aqui
  * que ele entra (junto do `fetch` contido), nunca espalhado.
  */
-const ANTHROPIC_ENDPOINT = "https://api.anthropic.com";
-const OPENAI_ENDPOINT = "https://api.openai.com";
-const GOOGLE_ENDPOINT = "https://generativelanguage.googleapis.com";
+const ANTHROPIC_ENDPOINT = 'https://api.anthropic.com';
+const OPENAI_ENDPOINT = 'https://api.openai.com';
+const GOOGLE_ENDPOINT = 'https://generativelanguage.googleapis.com';
 /**
  * A OpenRouter fala a API da OpenAI, então o provider `@ai-sdk/openai` conversa
  * com ela sem dependência nova — e os ids dela já vêm no formato
  * `familia/modelo`, o mesmo dos nossos, sem tradução no meio.
  */
-export const OPENROUTER_ENDPOINT =
-  process.env.OPENROUTER_BASE_URL?.trim() || "https://openrouter.ai/api/v1";
+export const OPENROUTER_ENDPOINT = process.env.OPENROUTER_BASE_URL?.trim() || 'https://openrouter.ai/api/v1';
 
 /**
  * A DeepSeek também fala a API da OpenAI — mesma fábrica, mesmo formato de
  * payload, sem SDK novo. O endpoint é a raiz que o provedor documenta (ele
  * também aceita `/v1`); o `@ai-sdk/openai` acrescenta `/chat/completions`.
  */
-export const DEEPSEEK_ENDPOINT = "https://api.deepseek.com";
+export const DEEPSEEK_ENDPOINT = 'https://api.deepseek.com';
 
 /**
  * A Requesty é um roteador OpenAI-compatível como a OpenRouter: uma chave dá
@@ -61,7 +60,7 @@ export const DEEPSEEK_ENDPOINT = "https://api.deepseek.com";
  * Quem precisa ficar na Europa aponta o endpoint próprio do painel para
  * `https://router.eu.requesty.ai/v1`.
  */
-export const REQUESTY_ENDPOINT = "https://router.requesty.ai/v1";
+export const REQUESTY_ENDPOINT = 'https://router.requesty.ai/v1';
 
 /**
  * O endpoint do CODEX — o mesmo login do ChatGPT, falando a API de resposta.
@@ -75,17 +74,13 @@ export const REQUESTY_ENDPOINT = "https://router.requesty.ai/v1";
  * o CATRACA de host do `branding.test.ts` é régua à parte: ele exige a linha
  * declarada em `HOSTS_DECLARADOS`, que está lá, com categoria e motivo.
  *
- * O catálogo de modelos também usa o endpoint público `/v1/models`, separado
- * pela constante `OPENAI_CODEX_MODELS_ENDPOINT` logo abaixo.
+ * A listagem de modelos da assinatura também usa a API pública oficial `/v1/models`,
+ * documentada para Sign in with ChatGPT. Não chamamos endpoints internos do ChatGPT.
  */
-export const OPENAI_CODEX_ENDPOINT = "https://api.openai.com/v1";
+export const OPENAI_CODEX_ENDPOINT = 'https://api.openai.com/v1';
 
-/**
- * SIWC documenta o endpoint público `/v1/models` para o catálogo por conta.
- * Nunca use `/backend-api/codex/models`: é um endpoint privado do Codex CLI,
- * sem contrato para aplicações de terceiros.
- */
-export const OPENAI_CODEX_MODELS_ENDPOINT = "https://api.openai.com/v1/models";
+/** Endpoint oficial de catálogo para tokens de Sign in with ChatGPT. */
+export const OPENAI_MODELS_ENDPOINT = 'https://api.openai.com/v1/models';
 
 /**
  * Cabeçalhos OPCIONAIS de atribuição da OpenRouter.
@@ -108,8 +103,8 @@ export function cabecalhosDeAtribuicaoOpenRouter(): Record<string, string> | und
   const url = process.env.OPENROUTER_APP_URL?.trim();
   const titulo = process.env.OPENROUTER_APP_TITLE?.trim();
   const headers: Record<string, string> = {};
-  if (url) headers["HTTP-Referer"] = url;
-  if (titulo) headers["X-Title"] = titulo;
+  if (url) headers['HTTP-Referer'] = url;
+  if (titulo) headers['X-Title'] = titulo;
   return Object.keys(headers).length > 0 ? headers : undefined;
 }
 
@@ -118,7 +113,7 @@ export function cabecalhosDeAtribuicaoOpenRouter(): Record<string, string> | und
  * `'provider'` preserva o default do provedor (raciocínio LIGADO); `'disabled'`
  * injeta o desligamento no corpo das chamadas. Só a DeepSeek o lê.
  */
-export type RaciocinioDeepseek = "provider" | "disabled";
+export type RaciocinioDeepseek = 'provider' | 'disabled';
 
 /**
  * Desliga o raciocínio da DeepSeek no CORPO do request — sem tocar em prompt,
@@ -145,20 +140,20 @@ export type RaciocinioDeepseek = "provider" | "disabled";
 function comRaciocinioDesligado(inner: typeof fetch): typeof fetch {
   return (input, init) => {
     const corpo = init?.body;
-    if (typeof corpo === "string") {
+    if (typeof corpo === 'string') {
       try {
         const json = JSON.parse(corpo) as Record<string, unknown>;
-        const reasoningBruto = json["reasoning"];
+        const reasoningBruto = json['reasoning'];
         const reasoning =
-          reasoningBruto !== null && typeof reasoningBruto === "object"
+          reasoningBruto !== null && typeof reasoningBruto === 'object'
             ? (reasoningBruto as Record<string, unknown>)
             : {};
         return inner(input, {
           ...init,
           body: JSON.stringify({
             ...json,
-            thinking: { type: "disabled" },
-            reasoning: { ...reasoning, effort: "none" },
+            thinking: { type: 'disabled' },
+            reasoning: { ...reasoning, effort: 'none' },
           }),
         });
       } catch {
@@ -196,15 +191,8 @@ function comRaciocinioDesligado(inner: typeof fetch): typeof fetch {
  * (`lib/agent-engine/env.ts`, pela mesma função abaixo): errada, o worker não
  * sobe e diz qual variável corrigir, em vez de falhar a cada turno.
  */
-export type EsforcoDeRaciocinioOpenAI = "none" | "minimal" | "low" | "medium" | "high" | "xhigh";
-const ESFORCOS_OPENAI: readonly EsforcoDeRaciocinioOpenAI[] = [
-  "none",
-  "minimal",
-  "low",
-  "medium",
-  "high",
-  "xhigh",
-];
+export type EsforcoDeRaciocinioOpenAI = 'none' | 'minimal' | 'low' | 'medium' | 'high' | 'xhigh';
+const ESFORCOS_OPENAI: readonly EsforcoDeRaciocinioOpenAI[] = ['none', 'minimal', 'low', 'medium', 'high', 'xhigh'];
 
 export function esforcoDeRaciocinioOpenAI(
   valor: string | undefined = process.env.OPENAI_REASONING_EFFORT,
@@ -212,9 +200,7 @@ export function esforcoDeRaciocinioOpenAI(
   const v = valor?.trim().toLowerCase();
   if (!v) return null;
   if (!(ESFORCOS_OPENAI as readonly string[]).includes(v)) {
-    throw new Error(
-      `OPENAI_REASONING_EFFORT inválido — use ${ESFORCOS_OPENAI.join(", ")} (ou deixe vazio)`,
-    );
+    throw new Error(`OPENAI_REASONING_EFFORT inválido — use ${ESFORCOS_OPENAI.join(', ')} (ou deixe vazio)`);
   }
   return v as EsforcoDeRaciocinioOpenAI;
 }
@@ -225,15 +211,16 @@ export function esforcoDeRaciocinioOpenAI(
  */
 export function modeloOpenAIRaciocina(modelId: string): boolean {
   const id = modelId.toLowerCase();
-  return /^(o\d|gpt-5|gpt-6)/.test(id) && !id.includes("chat");
+  return /^(o\d|gpt-5|gpt-6)/.test(id) && !id.includes('chat');
 }
 
 /**
- * Da linha 6 em diante nenhum modelo lista `minimal`, e só `gpt-6-luna` e `gpt-6-sol`
- * listam `none` (doc oficial de cada id em 11/10/2026: o gpt-6.1-sol diz "`none` and
- * `minimal` reasoning efforts are not supported", o gpt-6-astra lista low…max, o
- * gpt-6-luna lista none, low…max; o @ai-sdk/openai declara as mesmas listas em
- * `supportedReasoningEfforts`). Mandar o knob como está seria 400 em toda resposta.
+ * Da linha 6 em diante nenhum modelo lista `minimal`, e só `gpt-6-luna`, `gpt-6-sol` e
+ * `gpt-6.1-terra` listam `none` (doc oficial de cada id em 11/10/2026: o gpt-6.1-sol diz
+ * "`none` and `minimal` reasoning efforts are not supported", o gpt-6-astra lista
+ * low…max, o gpt-6-luna lista none, low…max; o @ai-sdk/openai declara as mesmas listas
+ * em `supportedReasoningEfforts`. O gpt-6.1-terra, em 27/10/2026, lista none, low…max).
+ * Mandar o knob como está seria 400 em toda resposta.
  *
  * `none`/`minimal` é pedido de velocidade, então vira `none` onde ele existe e `low`
  * onde não existe. `minimal` NÃO vira `low` no Luna: medido acima, lá `low` é mais
@@ -243,36 +230,47 @@ function esforcoAceitoPeloModelo(
   modelId: string,
   esforco: EsforcoDeRaciocinioOpenAI,
 ): EsforcoDeRaciocinioOpenAI {
-  if (esforco !== "none" && esforco !== "minimal") return esforco;
+  if (esforco !== 'none' && esforco !== 'minimal') return esforco;
   const id = modelId.toLowerCase();
   const major = /^gpt-(\d+)/.exec(id)?.[1];
   if (major === undefined || Number(major) < 6) return esforco;
-  const aceitaNone = id === "gpt-6-luna" || id === "gpt-6-sol";
-  return aceitaNone ? "none" : "low";
+  const aceitaNone = id === 'gpt-6-luna' || id === 'gpt-6-sol' || id === 'gpt-6.1-terra';
+  return aceitaNone ? 'none' : 'low';
 }
 
-/** Injeta `reasoning.effort` no corpo, preservando o resto de `reasoning` e da chamada. */
-function comEsforcoDeRaciocinio(
-  inner: typeof fetch,
-  esforco: EsforcoDeRaciocinioOpenAI,
-): typeof fetch {
+/**
+ * Injeta `reasoning.effort` no corpo, preservando o resto de `reasoning` e da chamada.
+ *
+ * O knob é o padrão da INSTALAÇÃO, não uma ordem por cima de quem pediu: a
+ * chamada que já traz `reasoning.effort` (a opção `reasoning` de `runModelCall`,
+ * que o SDK só escreve quando alguém pede) fica com o seu. Sem isso, um
+ * `OPENAI_REASONING_EFFORT=high` faria as classificações, que pedem `none`,
+ * voltarem a pensar antes de devolver uma palavra.
+ */
+function comEsforcoDeRaciocinio(inner: typeof fetch, esforco: EsforcoDeRaciocinioOpenAI): typeof fetch {
   return (input, init) => {
     const corpo = init?.body;
-    if (typeof corpo === "string") {
+    if (typeof corpo === 'string') {
       try {
         const json = JSON.parse(corpo) as Record<string, unknown>;
-        const bruto = json["reasoning"];
-        const reasoning =
-          bruto !== null && typeof bruto === "object" ? (bruto as Record<string, unknown>) : {};
-        return inner(input, {
-          ...init,
-          body: JSON.stringify({ ...json, reasoning: { ...reasoning, effort: esforco } }),
-        });
+        const bruto = json['reasoning'];
+        const reasoning = bruto !== null && typeof bruto === 'object' ? (bruto as Record<string, unknown>) : {};
+        if (typeof reasoning['effort'] === 'string') return inner(input, init);
+        return inner(input, { ...init, body: JSON.stringify({ ...json, reasoning: { ...reasoning, effort: esforco } }) });
       } catch {
         // Corpo não-JSON: repassa intacto — um ajuste de tuning nunca derruba a chamada.
       }
     }
     return inner(input, init);
+  };
+}
+
+/** Mesmo transporte contido para chat e serviços do provedor, inclusive redirects. */
+export function fetchDoProvedor(endpoint: string, allowedHosts: readonly string[] = []): typeof fetch {
+  const allow = buildAllowlist([endpoint, ...allowedHosts]);
+  return (input, init) => {
+    const url = typeof input === 'string' || input instanceof URL ? input : input.url;
+    return allowlistedFetch(url, init, { allowlist: allow });
   };
 }
 
@@ -299,16 +297,8 @@ export function createDefaultRegistry(opts?: {
 }): ProviderRegistry {
   const extra = opts?.allowedHosts ?? [];
   const esforcoOpenAI =
-    opts?.openaiReasoningEffort !== undefined
-      ? opts.openaiReasoningEffort
-      : esforcoDeRaciocinioOpenAI();
-  const contain = (endpoint: string): typeof fetch => {
-    const allow = buildAllowlist([endpoint, ...extra]);
-    return (input, init) => {
-      const url = typeof input === "string" || input instanceof URL ? input : input.url;
-      return allowlistedFetch(url, init, { allowlist: allow });
-    };
-  };
+    opts?.openaiReasoningEffort !== undefined ? opts.openaiReasoningEffort : esforcoDeRaciocinioOpenAI();
+  const contain = (endpoint: string): typeof fetch => fetchDoProvedor(endpoint, extra);
   return {
     anthropic: (apiKey, modelId) =>
       createAnthropic({ apiKey, fetch: contain(ANTHROPIC_ENDPOINT) })(modelId),
@@ -333,8 +323,8 @@ export function createDefaultRegistry(opts?: {
      * e o campo existe onde a OpenAI o documenta — aqui ele só correria o risco
      * de o backend recusar um parâmetro que não pediu.
      *
-     * A listagem desta credencial usa o endpoint público documentado em
-     * `OPENAI_CODEX_MODELS_ENDPOINT`; nenhum endpoint interno do Codex é usado.
+     * A listagem da conta usa GET /v1/models com o mesmo token SIWC, conforme o
+     * contrato oficial Sign in with ChatGPT; este runtime continua em /v1/responses.
      */
     [PROVEDOR_POR_ASSINATURA]: (apiKey, modelId) =>
       createOpenAI({
@@ -379,7 +369,7 @@ export function createDefaultRegistry(opts?: {
       const endpoint = baseUrl ?? DEEPSEEK_ENDPOINT;
       const contido = contain(endpoint);
       const fetchFinal =
-        opts?.deepseekThinking === "disabled" ? comRaciocinioDesligado(contido) : contido;
+        opts?.deepseekThinking === 'disabled' ? comRaciocinioDesligado(contido) : contido;
       return createOpenAI({ apiKey, baseURL: endpoint, fetch: fetchFinal })(modelId);
     },
     /**
@@ -426,9 +416,7 @@ export function createDefaultRegistry(opts?: {
  * O doGenerate default devolve `text` com usage fixo; injete o seu para cenários
  * de tool-call/erro.
  */
-type MockDoGenerate = NonNullable<
-  ConstructorParameters<typeof MockLanguageModelV3>[0]
->["doGenerate"];
+type MockDoGenerate = NonNullable<ConstructorParameters<typeof MockLanguageModelV3>[0]>['doGenerate'];
 
 export function createFakeRegistry(
   doGenerate?: MockDoGenerate,
@@ -437,15 +425,17 @@ export function createFakeRegistry(
   const factory = (_apiKey: string, modelId: string): LanguageModel =>
     new MockLanguageModelV3({
       modelId,
-      doGenerate: doGenerate ?? {
-        content: [{ type: "text", text: opts?.text ?? "ok" }],
-        finishReason: { unified: "stop" as const, raw: undefined },
-        usage: {
-          inputTokens: { total: 1, noCache: 1, cacheRead: 0, cacheWrite: 0 },
-          outputTokens: { total: 1, text: 1, reasoning: 0 },
+      doGenerate:
+        doGenerate ??
+        {
+          content: [{ type: 'text', text: opts?.text ?? 'ok' }],
+          finishReason: { unified: 'stop' as const, raw: undefined },
+          usage: {
+            inputTokens: { total: 1, noCache: 1, cacheRead: 0, cacheWrite: 0 },
+            outputTokens: { total: 1, text: 1, reasoning: 0 },
+          },
+          warnings: [],
         },
-        warnings: [],
-      },
     });
   return { anthropic: factory, fake: factory };
 }

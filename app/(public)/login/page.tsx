@@ -2,12 +2,15 @@ import Link from "next/link";
 
 import { EntrarComGoogle } from "@/components/auth/EntrarComGoogle";
 import { LoginForm } from "@/components/auth/LoginForm";
+import { verifyInviteToken } from "@/lib/auth/invite-token";
 import { marcaDaSaida } from "@/lib/branding/saida";
 import { idiomaDoVisitante } from "@/lib/i18n/idiomaAnonimo";
 import { traduzir } from "@/lib/i18n/dicionario";
 import { createClient } from "@/lib/supabase/server";
+import { tituloDaTelaPublica } from "@/lib/i18n/titulo-da-tela-publica";
 
-export const metadata = { title: "Entrar" };
+// A aba no idioma do visitante, como o corpo (`lib/i18n/titulo-da-tela-publica.ts`).
+export const generateMetadata = () => tituloDaTelaPublica((t) => t("Entrar"));
 
 function mensagemDeErro(error: string | undefined, t: (texto: string) => string) {
   const mensagens: Record<string, string> = {
@@ -35,6 +38,12 @@ export default async function LoginPage({
   searchParams: Promise<{ next?: string; reset?: string; error?: string }>;
 }) {
   const { next, reset, error } = await searchParams;
+  const invite = typeof next === "string" ? next.match(/^\/team\/accept-invite\/([^/?#]+)$/)?.[1] : undefined;
+  const convite = invite ? verifyInviteToken(invite) : null;
+  // Fora da árvore de `app/app/layout.tsx` — sem `IdiomaProvider` do lado do
+  // servidor (o cliente já tem o seu, montado em `app/(public)/layout.tsx`).
+  // Quase nunca há sessão aqui (é a própria tela de entrar), mas resolve do
+  // mesmo jeito por segurança — `user` opcional.
   const supabase = await createClient();
   const {
     data: { user },
@@ -81,7 +90,7 @@ export default async function LoginPage({
           {erro}
         </div>
       ) : null}
-      <LoginForm next={next} />
+      <LoginForm next={next} email={convite?.email} />
       <EntrarComGoogle next={next} />
       <footer className="mt-6 space-y-2 text-center text-sm">
         <p>
@@ -94,7 +103,10 @@ export default async function LoginPage({
         </p>
         <p className="text-text-muted">
           {t("Não tem conta?")}{" "}
-          <Link href="/signup" className="font-medium text-primary underline underline-offset-4">
+          <Link
+            href={convite && invite ? `/signup?invite=${encodeURIComponent(invite)}` : "/signup"}
+            className="font-medium text-primary underline underline-offset-4"
+          >
             {t("Criar conta")}
           </Link>
         </p>
