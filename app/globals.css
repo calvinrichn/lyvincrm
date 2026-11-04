@@ -331,6 +331,99 @@
 }
 
 /* Tailwind semantic colors stay dynamic as the theme attribute changes. */
+/* ==========================================================================
+   Tokens do upstream que o rebrand de 10/2026 tinha perdido (merge 1.100).
+   Sem `--space-6`, o `h-[calc(...)]` da Inbox era descartado inteiro pelo
+   navegador, a grelha crescia com o conteúdo e a caixa de escrever saía da
+   tela (medido em 2026-11-04). Só preenchem o que faltava: nenhum token
+   nosso é redefinido aqui.
+   ========================================================================== */
+:root {
+  --space-0: 0px;
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 20px;
+  --space-6: 24px;
+  --space-8: 32px;
+  --space-10: 40px;
+  --space-12: 48px;
+  --space-16: 64px;
+  --space-20: 80px;
+  --space-24: 96px;
+  --space-32: 128px;
+  --density-row: 56px;
+  --density-gap: 24px;
+  --density-px: 20px;
+  --density-py: 16px;
+  --z-base: 0;
+  --z-raised: 10;
+  --z-dropdown: 20;
+  --z-sticky: 30;
+  --z-modal: 40;
+  --z-toast: 50;
+  --card: var(--color-surface);
+  --card-foreground: var(--color-text);
+  --popover: var(--color-surface);
+  --popover-foreground: var(--color-text);
+  --secondary: var(--color-surface-elevated);
+  --secondary-foreground: var(--color-text);
+  --muted-foreground: var(--color-text-muted);
+  --accent-foreground: var(--color-accent-fg);
+  --border: var(--color-border);
+  --input: var(--color-border);
+  --radius: var(--radius-md);
+  --agenda-pessoa-1: #ac4d40;
+  --agenda-pessoa-2: #bd7c20;
+  --agenda-pessoa-3: #7e6f01;
+  --agenda-pessoa-4: #11a19b;
+  --agenda-pessoa-5: #0b7a9a;
+  --agenda-pessoa-6: #608bda;
+  --agenda-pessoa-7: #7b5bad;
+  --agenda-pessoa-8: #cc77b1;
+}
+[data-theme="light"] {
+  --card: var(--color-surface);
+  --card-foreground: var(--color-text);
+  --popover: var(--color-surface);
+  --popover-foreground: var(--color-text);
+  --secondary: var(--color-surface-elevated);
+  --secondary-foreground: var(--color-text);
+  --muted-foreground: var(--color-text-muted);
+  --accent-foreground: var(--color-accent-fg);
+  --border: var(--color-border);
+  --input: var(--color-border);
+  --agenda-pessoa-1: #ac4d40;
+  --agenda-pessoa-2: #bd7c20;
+  --agenda-pessoa-3: #7e6f01;
+  --agenda-pessoa-4: #11a19b;
+  --agenda-pessoa-5: #0b7a9a;
+  --agenda-pessoa-6: #608bda;
+  --agenda-pessoa-7: #7b5bad;
+  --agenda-pessoa-8: #cc77b1;
+}
+[data-theme="dark"] {
+  --card: var(--color-surface);
+  --card-foreground: var(--color-text);
+  --popover: var(--color-surface);
+  --popover-foreground: var(--color-text);
+  --secondary: var(--color-surface-elevated);
+  --secondary-foreground: var(--color-text);
+  --muted-foreground: var(--color-text-muted);
+  --accent-foreground: var(--color-accent-fg);
+  --border: var(--color-border);
+  --input: var(--color-border);
+  --agenda-pessoa-1: #f89080;
+  --agenda-pessoa-2: #ca8931;
+  --agenda-pessoa-3: #d1bf55;
+  --agenda-pessoa-4: #0cafa8;
+  --agenda-pessoa-5: #4ccffb;
+  --agenda-pessoa-6: #6c97e7;
+  --agenda-pessoa-7: #be9ef6;
+  --agenda-pessoa-8: #cc77b1;
+}
+
 @theme inline {
   --color-bg: var(--background);
   --color-surface: var(--surface);
