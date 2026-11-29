@@ -1,4 +1,4 @@
-# Contributing — DeskcommCRM
+# Contributing — Lyvin CRM
 
 [🇧🇷 Português](CONTRIBUTING.md) · 🇺🇸 English
 

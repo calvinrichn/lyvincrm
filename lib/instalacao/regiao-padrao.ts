@@ -1,7 +1,7 @@
 /**
- * A região com que nasce uma organização nova no LyvinCRM.
+ * A região com que nasce uma organização nova no Lyvin CRM.
  *
- * O LyvinCRM é focado em Moçambique (decisão do dono, 2026-11-04). As colunas
+ * O Lyvin CRM é focado em Moçambique (decisão do dono, 2026-11-04). As colunas
  * de `organizations` trazem os padrões do upstream brasileiro (BRL,
  * America/Sao_Paulo, país nulo = Brasil); em vez de mudar o schema, quem cria
  * a organização grava estes valores. Tudo continua editável em Configurações.

@@ -1,4 +1,4 @@
-// Design tokens for DeskcommCRM — Liquid Glass Design System
+// Design tokens for Lyvin CRM — Liquid Glass Design System
 // "Premium SaaS / Liquid Glass" — azul, branco, cinzento, glassmorphism refinado.
 // 5-Constraint Rule applied: Shape, Color (exact hex), Typography, Motion, Layout.
 

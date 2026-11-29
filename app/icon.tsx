@@ -35,15 +35,12 @@ import { marcaDaSaida } from "@/lib/branding/saida";
  * e-mails (`marcaDaSaida`) e a fonte (`Geist-Regular.ttf`) vem embutida no
  * `@vercel/og` que o Next já traz — nenhuma dependência nova, nenhum download.
  *
- * ─── O símbolo do produto, quando a marca é a do produto ────────────────────
+ * ─── A inicial do produto, quando a marca é a do produto ────────────────────
  *
- * Sem nome nem logo configurados (`marcaEhADoProduto`), o ladrilho é o símbolo
- * de `lib/branding/desenho.ts` sobre o creme da régua — o mesmo desenho que a
- * barra lateral e a fachada mostram, para a aba e a tela contarem a mesma
- * marca. O satori aceita `<svg>` inline (medido: 1.135 bytes de PNG válido com
- * o símbolo, em 2026-09-08), então continua sem rede e sem arquivo em `public/`.
- * Quem configurou um nome próprio segue com cor + inicial: o símbolo soletra
- * "D", e um "D" na aba de quem se chama "Acme" seria a nossa marca vazando.
+ * Sem nome nem logo configurados (`marcaEhADoProduto`), o ladrilho mostra a
+ * inicial do Lyvin CRM sobre a cor da régua — sem depender de um arquivo de
+ * marca fixo que apareceria nas instalações white-label.
+ * Quem configurou um nome próprio segue com cor + inicial da própria marca.
  *
  * ─── `force-dynamic` não é zelo ─────────────────────────────────────────────
  *

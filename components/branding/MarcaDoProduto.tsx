@@ -8,7 +8,7 @@ import { cn } from "@/lib/utils";
  *  - as cores seguem o TEMA: sálvia mais clara e nome em creme no escuro, como
  *    a régua do produto já define — um arquivo estático teria uma cor só;
  *  - nada em `public/`: um `.svg` fixo ali seria servido na instalação de um
- *    revendedor que configurou a marca dele (ver `lib/branding/desenho.ts`);
+ *    revendedor que configurou a marca dele;
  *  - a barra lateral já usa `<img>` para o logo CONFIGURADO, e o e2e
  *    `marca-logo.spec.ts` mede "barra sem `<img>`" como "sem logo do
  *    revendedor". Um `<img>` do produto ali faria a spec medir a coisa errada.
@@ -59,7 +59,7 @@ export function SimboloDoProduto(_props: Props) {
  * Só o nome, em TEXTO — barra aberta e fachada de entrada.
  *
  * Até 2026-11-04 eram letras desenhadas ("Lyvin" + "CRM", separadas). O dono
- * pediu o nome "LyvinCRM" em tudo: escrever o `nome` resolvido garante que o
+ * pediu o nome "Lyvin CRM" em tudo: escrever o `nome` resolvido garante que o
  * logotipo diz exatamente o que a instalação configurou, sem desenho para
  * divergir dele.
  */

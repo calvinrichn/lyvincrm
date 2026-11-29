@@ -356,7 +356,7 @@ const MARCA_CONGELADA: Record<string, EntradaDeMarca> = {
     marcas: ["deskcommcrm", "deskcommcrm", "deskcommcrm"],
   },
 
-  // `lib/branding.ts` saiu daqui em 2026-11-04: o padrão passou a "LyvinCRM"
+  // `lib/branding.ts` saiu daqui em 2026-11-04: o padrão passou a "Lyvin CRM"
   // (marca deste fork), e a catraca só procura o nome do upstream.
   // `lib/video/jitsi.ts` ficou DE FORA por decisão do review do #2441: ele
   // prefixa a sala do Jitsi com `sala-`, neutro. O link é repassado no chat e

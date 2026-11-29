@@ -1,7 +1,7 @@
 /**
  * Marca da instalação — nome e logo configuráveis pelo `.env`, SEM rebuild.
  *
- * Por que existe: quem instala o DeskcommCRM para clientes (agência, revendedor)
+ * Por que existe: quem instala o Lyvin CRM para clientes (agência, revendedor)
  * precisa da própria marca na interface. Fazer isso editando o código quebraria o
  * caminho de atualização — `update.sh` puxa a imagem nova e o patch local se perde,
  * que é exatamente a dor nº 1 de quem hospeda o próprio sistema. Configuração em
@@ -16,7 +16,7 @@
  * runtime em vez de lida do bundle.
  */
 
-export const DEFAULT_APP_NAME = "LyvinCRM";
+export const DEFAULT_APP_NAME = "Lyvin CRM";
 
 export type Branding = {
   /** Nome exibido na interface e nos títulos de página. */
@@ -83,8 +83,8 @@ export function resolveBranding(
  * barulhento (o console acusa), e barulhento é o modo de falhar que se conserta.
  */
 /**
- * A marca em vigor é a do PRODUTO — e é só então que o símbolo e o logotipo
- * de `lib/branding/desenho.ts` podem aparecer.
+ * A marca em vigor é a do PRODUTO — e é só então que o nome padrão do Lyvin CRM
+ * aparece sem logo próprio.
  *
  * Duas condições, e as duas são necessárias: sem logo configurado E com o nome
  * padrão. Quem só trocou o nome (para "Acme CRM") não pode receber um logotipo

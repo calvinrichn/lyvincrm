@@ -48,7 +48,7 @@ export interface TriggerSlaAlarmArgs {
    * borda de verdade — ao contrário do irmão em `email-delivery.ts`, o cron
    * SEMPRE passava este campo (`app/api/v1/cron/lgpd-sla-watcher/route.ts`), e
    * a coluna é `NOT NULL` no schema (`supabase/baseline.sql:1750`). Os dois
-   * `?? "DeskcommCRM"` se pareciam e não eram a mesma coisa; tratá-los com a
+   * o fallback fixo do nome e o nome da organização se pareciam e não eram a mesma coisa; tratá-los com a
    * mesma urgência teria errado a prioridade.
    */
   organizationName?: string | null;
@@ -410,7 +410,7 @@ function mesLegalDoPedidoVencido(receivedAt: string | null | undefined, agora: D
  * O nome da organização e a marca passaram a vir de campos que uma pessoa
  * digita numa tela (`organizations.display_name`, `settings.branding`) — então
  * entram no HTML escapados. Antes desta fase o pior caso era o literal
- * `"DeskcommCRM"`.
+ * nome padrão do Lyvin CRM.
  */
 function escapeHtml(s: string): string {
   return s
