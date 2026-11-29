@@ -4,7 +4,7 @@
 
 | Arquivo | O que é |
 |---|---|
-| `lyvin-logo.svg` | Logotipo para fundo claro, com símbolo em L azul e o nome Lyvin CRM. |
+| `lyvin-logo.svg` | Logotipo para fundo claro, com símbolo geométrico azul e o nome Lyvin CRM. |
 | `lyvin-logo-dark.svg` | Versão para fundo escuro, com contraste ajustado. |
 
 O nome é texto SVG para manter o arquivo leve e adaptável.

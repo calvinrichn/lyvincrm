@@ -95,11 +95,9 @@ describe("o desenho na barra lateral", () => {
     expect(screen.getAllByText(DEFAULT_APP_NAME)).toHaveLength(1);
   });
 
-  // O símbolo "L" foi retirado do produto Lyvin (2026-11-04): recolhida, a
-  // barra não desenha marca nenhuma — nem o símbolo, nem a inicial em texto.
-  it("recolhida, não mostra o símbolo nem a inicial em texto", () => {
+  it("recolhida, mostra o símbolo azul sem fundo e não a inicial em texto", () => {
     renderSidebar(PADRAO, true);
-    expect(document.querySelector("svg[role=img]")).toBeNull();
+    expect(document.querySelector('svg[role=img] path[fill="currentColor"]')).toBeTruthy();
     expect(screen.queryByText("L")).toBeNull();
   });
 
@@ -145,9 +143,9 @@ describe("as cores do desenho", () => {
     }
   });
 
-  it("o símbolo sozinho não desenha nada; o logotipo nomeia a marca", () => {
+  it("o símbolo sozinho desenha a marca em SVG e o logotipo nomeia a marca", () => {
     render(<SimboloDoProduto nome="Marca X" decorativo />);
-    expect(document.querySelector("svg")).toBeNull();
+    expect(document.querySelector('svg path[fill="currentColor"]')).toBeTruthy();
     cleanup();
     render(<LogotipoDoProduto nome="Marca X" />);
     expect(screen.getByRole("img", { name: "Marca X" })).toBeTruthy();
@@ -157,11 +155,9 @@ describe("as cores do desenho", () => {
 describe("o favicon segue a mesma regra", () => {
   const icone = fs.readFileSync(path.join(process.cwd(), "app/icon.tsx"), "utf8");
 
-  // Sem símbolo desde 2026-11-04: com a marca do produto o ícone da aba é transparente.
-  it("não desenha o símbolo quando a marca é a do produto, e a inicial quando não é", () => {
+  it("desenha o símbolo transparente para o produto e a inicial para marca própria", () => {
     expect(icone).toMatch(/marcaEhADoProduto\(\{ name: marca\.nome, logoUrl: marca\.logoUrl \}\)/);
-    expect(icone).not.toMatch(/SIMBOLO/);
-    expect(icone).toMatch(/background: "transparent"/);
+    expect(icone).toMatch(/<path d="M25 10 46 29v35h37L67 82H25z" fill="#1677ff"/);
     expect(icone).toMatch(/letraDoIcone\(marca\.nome\)/);
   });
 });

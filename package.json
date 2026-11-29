@@ -2,7 +2,7 @@
   "name": "lyvin-crm",
   "version": "0.1.0",
   "private": true,
-  "description": "Lyvin CRM — sistema operacional de vendas open source com agentes de IA nativos e WhatsApp (WAHA). Self-hosted, multi-tenant, LGPD by-design.",
+  "description": "Lyvin CRM — plataforma comercial de vendas e atendimento com agentes de IA e WhatsApp (WAHA). Disponível em nuvem ou instalação dedicada, multi-tenant e preparada para LGPD.",
   "engines": {
     "node": ">=22"
   },

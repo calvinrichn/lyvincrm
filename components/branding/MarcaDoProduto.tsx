@@ -45,34 +45,34 @@ function acessibilidade(nome: string, decorativo: boolean) {
     : ({ role: "img", "aria-label": nome } as const);
 }
 
-/**
- * O símbolo sozinho foi RETIRADO do produto Lyvin (pedido do dono, 2026-11-04):
- * o quadrado com o "L" não aparece em tela nenhuma. Mantém-se a assinatura para
- * os chamadores (barra recolhida, admin, onboarding) não precisarem de ramo
- * próprio — devolver `null` é a decisão, num sítio só.
- */
-export function SimboloDoProduto(_props: Props) {
-  return null;
+/** Símbolo azul enviado pelo dono do produto, desenhado em SVG transparente. */
+export function SimboloDoProduto({ nome, className, decorativo = false }: Props) {
+  return (
+    <svg
+      viewBox="0 0 100 100"
+      className={cn("shrink-0", CLASSES_DE_COR.simbolo, "text-[#1677ff] dark:text-[#3487ff]", className)}
+      {...acessibilidade(nome, decorativo)}
+    >
+      <path d="M25 10 46 29v35h37L67 82H25z" fill="currentColor" />
+    </svg>
+  );
 }
 
 /**
- * Só o nome, em TEXTO — barra aberta e fachada de entrada.
- *
- * Até 2026-11-04 eram letras desenhadas ("Lyvin" + "CRM", separadas). O dono
- * pediu o nome "Lyvin CRM" em tudo: escrever o `nome` resolvido garante que o
- * logotipo diz exatamente o que a instalação configurou, sem desenho para
- * divergir dele.
+ * Marca padrão completa. Fundo sempre transparente; nome acompanha a marca
+ * configurada pela instalação.
  */
 export function LogotipoDoProduto({ nome, className, decorativo = false }: Props) {
   return (
     <span
       className={cn(
-        "inline-flex shrink-0 items-center text-lg font-bold tracking-tight text-[#17243b] dark:text-[#f3f6fc]",
+        "inline-flex shrink-0 items-center gap-2 text-lg font-bold tracking-tight text-[#17243b] dark:text-[#f3f6fc]",
         className,
       )}
       {...acessibilidade(nome, decorativo)}
     >
-      {nome}
+      <SimboloDoProduto nome={nome} decorativo className="h-7 w-7 text-[#1677ff] dark:text-[#3487ff]" />
+      <span>{nome}</span>
     </span>
   );
 }

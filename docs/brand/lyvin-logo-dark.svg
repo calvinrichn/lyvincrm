@@ -1,7 +1,7 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 500 84" width="1000" height="168" role="img" aria-labelledby="title desc">
   <title id="title">Lyvin CRM</title>
-  <desc id="desc">Logotipo Lyvin CRM com símbolo geométrico em forma de L.</desc>
-  <path d="M34 14v48h48" fill="none" stroke="#3487ff" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"/>
+  <desc id="desc">Logotipo Lyvin CRM com símbolo geométrico azul.</desc>
+  <path d="M34 7 55 26v35h37L76 79H34z" fill="#3487ff"/>
   <text x="112" y="57" fill="#f3f6fc" font-family="Inter, Arial, sans-serif" font-size="48" font-weight="700" letter-spacing="-2">Lyvin</text>
   <text x="260" y="57" fill="#a2aec1" font-family="Inter, Arial, sans-serif" font-size="29" font-weight="600" letter-spacing="1">CRM</text>
 </svg>

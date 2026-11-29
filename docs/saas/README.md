@@ -2,7 +2,7 @@
 
 Este é o caminho de quem quer **revender o Lyvin CRM como produto próprio**: uma instalação
 numa VPS sua, várias empresas-clientes dentro dela, cada uma pagando um plano, com a sua marca.
-A licença MIT permite hospedar para terceiros, revender e cobrar o que quiser, sem royalty.
+O serviço Lyvin CRM é comercial e pode ser contratado por assinatura ou implantação dedicada. Revenda e hospedagem para terceiros dependem de um contrato de parceiro. A licença do código neste repositório está em [`LICENSE`](../../LICENSE).
 
 Siga na ordem. Cada etapa aponta para o guia que a cobre.
 
@@ -98,9 +98,9 @@ backup não é agendado pelo instalador. Para agendar todo dia às 3h, rode `cro
 acrescente a linha que o próprio `hostgator-setup-kit/backup.sh` sugere no cabeçalho:
 
 ```
-0 3 * * * cd /root/deskcommcrm && bash hostgator-setup-kit/backup.sh
+0 3 * * * cd /root/lyvincrm && bash hostgator-setup-kit/backup.sh
 ```
 
 Rodar pelo agendador não foi conferido: no dia seguinte, confira com
-`ls -lt ~/deskcommcrm/backups | head` se apareceu um arquivo novo. E leve a cópia para fora da
+`ls -lt ~/lyvincrm/backups | head` se apareceu um arquivo novo. E leve a cópia para fora da
 VPS.

@@ -8,14 +8,14 @@
 
 ## Project Overview
 
-Sistema operacional de vendas open source com agentes de IA nativos, multi-nicho (e-commerce,
+Plataforma comercial de vendas com agentes de IA nativos, multi-nicho (e-commerce,
 clínicas, imobiliárias, infoprodutos, serviços), WhatsApp como canal primário via WAHA, CRM
 inteiro exposto por MCP. Multi-tenant com RLS desde o dia 1; LGPD nativa. Monetização =
-**self-host em VPS**, não assinatura. Posicionamento: [`VISION.md`](VISION.md); estado real de
+**assinatura comercial ou implantação dedicada**, conforme o plano. Posicionamento: [`VISION.md`](VISION.md); estado real de
 implementação: [`docs/current-state.md`](docs/current-state.md).
 
-**Consequência que muda como você trabalha:** o produto é distribuído como código. Quem instala
-numa VPS **é** o usuário. Uma mudança que funciona na máquina do dev e quebra no clone fresco é
+**Consequência que muda como você trabalha:** cada implantação do produto deve funcionar como foi
+contratada. Uma mudança que funciona na máquina do dev e quebra numa instalação nova é
 **bug de produto**, não detalhe de ambiente. Nada que exija edição manual de arquivo na VPS entra.
 
 Stack canônica (major; a versão exata é o `package.json`):
@@ -174,7 +174,7 @@ O CI tem cinco checks obrigatórios na `main`: `verify`, `build-and-size`, `inva
 `imagens-ok`. Não confie nesta lista — reconte antes de citar:
 
 ```bash
-gh api repos/melgarafael/DeskcommCRM/branches/main/protection \
+gh api repos/calvinrichn/lyvincrm/branches/main/protection \
   --jq '.required_status_checks.contexts|join(", ")'
 ```
 

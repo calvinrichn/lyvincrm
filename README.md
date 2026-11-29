@@ -7,19 +7,19 @@
   <img src="docs/brand/lyvin-logo.svg" alt="Lyvin CRM" width="420">
 </picture>
 
-# 🛠️ Lyvin CRM — o Sistema Operacional de Vendas com IA, open source, pro WhatsApp
+# Lyvin CRM — vendas e atendimento com IA no WhatsApp
 
-**Agentes de IA que atendem, qualificam e vendem no WhatsApp — dentro de um CRM open source rodando no seu servidor.**
-**Sem mensalidade, sem feature travada, seus dados com você. A alternativa aberta a Kommo, Octadesk e Intercom.**
+**Agentes de IA que atendem, qualificam e ajudam a vender pelo WhatsApp, junto com a sua equipe.**
+**Uma plataforma completa para organizar clientes, conversas, oportunidades e vendas, com implantação em nuvem ou servidor dedicado.**
 
 [![Next.js 16](https://img.shields.io/badge/Next.js-16-black?logo=next.js)](https://nextjs.org)
 [![TypeScript](https://img.shields.io/badge/TypeScript-strict-3178c6?logo=typescript)](https://www.typescriptlang.org)
 [![Supabase](https://img.shields.io/badge/Supabase-Postgres%2BAuth%2BStorage-3ecf8e?logo=supabase)](https://supabase.com)
 [![Self-hosted](https://img.shields.io/badge/self--hosted-1%20comando-orange)](hostgator-setup-kit/)
-[![CI](https://github.com/melgarafael/DeskcommCRM/actions/workflows/ci.yml/badge.svg)](https://github.com/melgarafael/DeskcommCRM/actions/workflows/ci.yml)
-[![License: MIT](https://img.shields.io/badge/license-MIT-green)](LICENSE)
+[![CI](https://github.com/calvinrichn/lyvincrm/actions/workflows/ci.yml/badge.svg)](https://github.com/calvinrichn/lyvincrm/actions/workflows/ci.yml)
 
-[**⚡ Instalar**](#-instalar-na-sua-vps-o-caminho-principal) · [**📖 Curso visual**](https://deskcomm.com.br/curso) · [**🔄 Atualizar**](#-atualizar) · [**🧭 Visão**](VISION.md) · [**🏗️ Arquitetura**](ARCHITECTURE.md) · [**🤝 Contribuir**](CONTRIBUTING.md) · [**🗺️ Roadmap**](#%EF%B8%8F-roadmap)
+
+[**⚡ Instalar**](#-instalar-na-sua-vps-o-caminho-principal) · [**🔄 Atualizar**](#-atualizar) · [**🧭 Visão**](VISION.md) · [**🏗️ Arquitetura**](ARCHITECTURE.md) · [**🗺️ Roadmap**](#%EF%B8%8F-roadmap)
 
 </div>
 
@@ -39,7 +39,7 @@
 > comando certo pro seu caso:
 >
 > ```bash
-> curl -fsSL https://raw.githubusercontent.com/melgarafael/DeskcommCRM/main/hostgator-setup-kit/comecar.sh | bash
+> curl -fsSL https://raw.githubusercontent.com/calvinrichn/lyvincrm/main/hostgator-setup-kit/comecar.sh | bash
 > ```
 >
 > *(prefere ler antes de executar? clone o repo e rode `bash hostgator-setup-kit/comecar.sh` —
@@ -72,7 +72,7 @@ travamento: é o terminal escondendo a senha. Digite (ou cole) e dê Enter.
 Já dentro da VPS:
 
 ```bash
-git clone https://github.com/melgarafael/DeskcommCRM.git LyvinCRM
+git clone https://github.com/calvinrichn/lyvincrm.git LyvinCRM
 cd LyvinCRM
 bash hostgator-setup-kit/install.sh
 ```
@@ -131,10 +131,6 @@ Abra `https://<seu-domínio>` (o cadeado leva ~1 min pra aparecer), entre com o 
 **Google Authenticator** ou **Authy** à mão *se* você quiser ligar a verificação em duas etapas — ela é **opcional** e fica em Configurações › Segurança; o primeiro login **não** a exige. No onboarding,
 escaneie o QR code com o WhatsApp do seu número.
 
-> **Já instalou?** Continue no [**curso visual gratuito**](https://deskcomm.com.br/curso):
-> telas reais e indicações de onde clicar para aprender a usar a Inbox, organizar o funil e
-> configurar seus agentes de IA, no seu ritmo.
-
 ### 🤖 Prefere que uma IA instale pra você?
 
 O repositório traz **guias do assistente** que carregam sozinhos no Claude Code, Codex, Cursor,
@@ -143,19 +139,17 @@ do agente e contribuir. Para tê-los em **qualquer pasta** — inclusive antes d
 computador —, rode uma vez:
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/melgarafael/DeskcommCRM/main/scripts/instalar-guias.sh | bash
+curl -fsSL https://raw.githubusercontent.com/calvinrichn/lyvincrm/main/scripts/instalar-guias.sh | bash
 ```
 
 Depois abra uma sessão nova do seu assistente e diga *"quero instalar o CRM na minha VPS"*: pedir o
-assunto em português aciona o guia certo em qualquer um dos cinco. Para chamar um guia pelo nome,
-cada um tem o seu jeito — `/deskcomm-instalar` no Claude Code, no Cursor e no Antigravity;
-`$deskcomm-instalar` no Codex; no OpenCode, peça pelo nome, em linguagem natural.
+assunto em português aciona o guia certo em qualquer um dos cinco. Os guias também podem ser chamados em linguagem natural, descrevendo a tarefa que você quer realizar.
 
 Os guias **não** se atualizam sozinhos: rodar o mesmo comando de novo traz a versão nova. Para
 desfazer:
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/melgarafael/DeskcommCRM/main/scripts/instalar-guias.sh | bash -s -- --remover
+curl -fsSL https://raw.githubusercontent.com/calvinrichn/lyvincrm/main/scripts/instalar-guias.sh | bash -s -- --remover
 ```
 
 Com o repositório já clonado, os guias vêm dentro dele (`.agents/skills/`) e nem isso é preciso. Se
@@ -276,7 +270,7 @@ O Lyvin CRM nasceu como CRM de e-commerce e a comunidade o levou muito além: ho
 - 🔀 **Escolha sua IA** — OpenRouter, Anthropic ou OpenAI, decidido na instalação e trocável depois pela tela, **por parte do sistema** (o que conversa não precisa ser o que indexa).
 - 👥 **Governança de atendimento** — RBAC server-side de verdade, atribuição/transferência auditada, fila com rodízio, roteamento automático por intenção e escopo de visualização por papel.
 - 🏢 **Multi-tenant + LGPD by-design** — RLS em toda tabela tenant-aware com teste de isolamento como gate de CI; anonimização preferida sobre delete; audit append-only com retenção 5 anos.
-- 🖥️ **Self-hosted de verdade** — seus dados na sua VPS; instalação e atualização com 1 comando (ou 1 clique); sem versão paga, sem feature travada.
+- ☁️ **Implantação flexível** — use o serviço em nuvem ou contrate uma instalação dedicada para sua operação.
 
 ### 🔌 Webhooks & Automações
 
@@ -331,7 +325,7 @@ Detalhes: [`ARCHITECTURE.md`](ARCHITECTURE.md).
 > Esta seção é pra quem vai mexer no código.
 
 ```bash
-git clone https://github.com/melgarafael/DeskcommCRM.git LyvinCRM
+git clone https://github.com/calvinrichn/lyvincrm.git LyvinCRM
 cd LyvinCRM
 
 nvm use                     # Node 22
@@ -402,7 +396,7 @@ pnpm test:e2e      # Playwright (requer dev server)
 **Estes checks são obrigatórios** pra mergear na `main`. A lista abaixo já disse "quatro" e depois "cinco" — **meça, não confie nela**:
 
 ```bash
-gh api repos/melgarafael/DeskcommCRM/branches/main/protection \
+gh api repos/calvinrichn/lyvincrm/branches/main/protection \
   --jq '.required_status_checks.contexts|join(", ")'
 # em 2026-08-14: verify, build-and-size, invariants, e2e, imagens-ok
 ```
@@ -448,43 +442,15 @@ Entre os invariantes está o **teste de isolamento RLS**: cria 2 organizações,
 
 ---
 
-## 🤝 Contribuindo
+## 🔐 Uso comercial
 
-Esse projeto é open source pra comunidade. Toda contribuição é bem-vinda — desde fix de typo em doc até feature nova.
-
-**Antes de abrir PR:**
-
-1. Leia [`CLAUDE.md`](CLAUDE.md) (~5 min) — convenções não-negociáveis (multi-tenancy, RLS, audit, LGPD).
-2. Leia [`CONTRIBUTING.md`](CONTRIBUTING.md) — fluxo de branches, commits, epic-executor.
-3. Siga o [Código de Conduta](CODE_OF_CONDUCT.md).
-
-**Fluxo curto:**
-
-```bash
-git checkout -b feat/short-slug
-# implementa + testes
-pnpm typecheck && pnpm lint && pnpm lint:channels && pnpm test:unit && pnpm test:shell && pnpm build
-pnpm test:db   # precisa de Docker — é o job `invariants`, obrigatório no merge
-git commit -m "feat(escopo): descrição"
-# abre PR — o template já traz o checklist de Definition of Done
-```
-
-Essas duas linhas são **tudo o que dá para rodar na sua máquina**, de propósito: rodar só metade e
-descobrir o resto como surpresa vermelha depois de horas de espera é a pior primeira experiência
-que este repositório sabe entregar.
-
-Dois gates obrigatórios **não** cabem aí e só rodam no CI: o `e2e` (precisa de Supabase local) e
-o `imagens-ok` (constrói as três imagens Docker). Verde na sua máquina não é verde no merge.
-
-**Definition of Done:** typecheck zero, lint zero, testes relevantes verdes, RLS testada se toca tabela tenant-aware, audit log emitido em mutações, migration versionada **+ apêndice no `baseline.sql`** se muda schema (senão a mudança não chega em quem se auto-hospeda). Detalhes em [`CLAUDE.md`](CLAUDE.md#definition-of-done).
-
----
+O serviço hospedado Lyvin CRM é comercial e segue o plano contratado. Para implantação dedicada, hospedagem para terceiros ou revenda, fale com a equipe comercial. A licença do código deste repositório está em [`LICENSE`](LICENSE).
 
 ## 🐛 Reportando bugs
 
-Abra uma [issue](https://github.com/melgarafael/DeskcommCRM/issues/new/choose) — o template pede o que precisamos (ambiente, `/api/v1/health`, steps). Rodar `bash hostgator-setup-kit/healthcheck.sh` e colar a saída ajuda muito.
+Abra uma [issue](https://github.com/calvinrichn/lyvincrm/issues/new/choose) — o template pede o que precisamos (ambiente, `/api/v1/health`, steps). Rodar `bash hostgator-setup-kit/healthcheck.sh` e colar a saída ajuda muito.
 
-Pra **vulnerabilidades de segurança**, **NÃO abra issue pública** — use o [relato privado de vulnerabilidades](https://github.com/melgarafael/DeskcommCRM/security/advisories/new). Detalhes em [`SECURITY.md`](SECURITY.md).
+Pra **vulnerabilidades de segurança**, **NÃO abra issue pública** — use o [relato privado de vulnerabilidades](https://github.com/calvinrichn/lyvincrm/security/advisories/new). Detalhes em [`SECURITY.md`](SECURITY.md).
 
 ---
 
@@ -513,20 +479,15 @@ Pra **vulnerabilidades de segurança**, **NÃO abra issue pública** — use o [
 
 ---
 
-## 💬 Comunidade
+## 💬 Contato
 
-- **Discussões:** [GitHub Discussions](https://github.com/melgarafael/DeskcommCRM/discussions) — pra perguntas, ideias, showcase.
-- **Issues:** [GitHub Issues](https://github.com/melgarafael/DeskcommCRM/issues) — bugs e tasks.
-- **Instagram:** [@melgarafael](https://www.instagram.com/melgarafael)
-- **YouTube:** [youtube.com/@melgarafael](https://www.youtube.com/@melgarafael)
+- **Comercial e suporte:** consulte os canais informados no seu contrato ou plano.
 
 ---
 
 ## 📜 Licença
 
-Distribuído sob a licença **MIT** — veja [`LICENSE`](LICENSE). Você pode usar, modificar
-e distribuir livremente, inclusive comercialmente. O software é fornecido **"como está",
-sem garantias** (ver cláusula de isenção no `LICENSE`).
+O serviço em nuvem e o suporte Lyvin CRM são oferecidos sob planos comerciais. O código deste repositório mantém os termos da licença indicada em [`LICENSE`](LICENSE).
 
 ---
 
@@ -535,10 +496,7 @@ sem garantias** (ver cláusula de isenção no `LICENSE`).
 Este é um projeto **self-host**: cada pessoa roda o CRM na **própria infraestrutura**
 (VPS, banco Supabase e chave de IA próprios). Isso implica:
 
-- **Suporte é comunitário e "as-is".** Dúvidas e bugs entram como
-  [Issues](https://github.com/melgarafael/DeskcommCRM/issues) ou
-  [Discussions](https://github.com/melgarafael/DeskcommCRM/discussions). Não há SLA nem
-  suporte garantido — é open source mantido por boa vontade.
+- **Suporte:** canais e nível de atendimento são definidos pelo plano contratado.
 - **Você é responsável pela sua instalação.** Atualizações não são automáticas (você clica
   ou roda `update.sh` quando quiser), e manter/backup do seu servidor é com você.
 - **LGPD — atenção:** quem **hospeda** a instância é o **controlador** dos dados pessoais
@@ -548,7 +506,7 @@ Este é um projeto **self-host**: cada pessoa roda o CRM na **própria infraestr
   da sua máquina para nós é o relatório de erro descrito abaixo — e só se você deixar.
 - **Telemetria (Sentry):** o `install.sh` **pergunta** durante a instalação e respeita a
   sua resposta; em modo não-interativo, sem `SENTRY_DSN` definido, a telemetria fica
-  **desligada**. Se você aceitar o Sentry da comunidade, o que é enviado são **relatórios
+  **desligada**. Se você aceitar o Sentry do Lyvin CRM, o que é enviado são **relatórios
   de erro** (stack trace) com CPF, telefone e e-mail substituídos, cabeçalhos sensíveis
   removidos, e token de webhook/convite redigido da URL — **sem** rastreamento de
   performance e **sem** replay de sessão contínuo, que ficam em 0 nesse caminho. Vai
@@ -575,7 +533,7 @@ Este é um projeto **self-host**: cada pessoa roda o CRM na **própria infraestr
 
 <div align="center">
 
-**Built with ☕ in Brasil** · **Made for the community**
+**Desenvolvido no Brasil** · **Lyvin CRM**
 
 Siga o desenvolvimento: [Instagram](https://www.instagram.com/melgarafael) · [YouTube](https://www.youtube.com/@melgarafael)
 

@@ -73,16 +73,20 @@ export async function gerarIconeDoApp(
           display: "flex",
           alignItems: "center",
           justifyContent: "center",
-          background: imagem || produto ? NEUTROS_DE_SAIDA.fundo : marca.accent,
+          background: produto ? "transparent" : imagem ? NEUTROS_DE_SAIDA.fundo : marca.accent,
           color: marca.accentFg,
           fontSize: Math.round(caixa * 0.62),
         }}
       >
-        {imagem ? (
+        {produto ? (
+          <svg width={caixa} height={caixa} viewBox="0 0 100 100">
+            <path d="M25 10 46 29v35h37L67 82H25z" fill="#1677ff" />
+          </svg>
+        ) : imagem ? (
           // O src é data: gerado de bytes limitados do Storage da instalação.
           // eslint-disable-next-line @next/next/no-img-element
           <img src={imagem} alt="" width={caixa} height={caixa} style={{ objectFit: "contain" }} />
-        ) : produto ? null : (
+        ) : (
           (letraDoIcone(marca.nome) ?? "")
         )}
       </div>,

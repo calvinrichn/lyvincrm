@@ -159,7 +159,10 @@ export function SidebarContent({
       {/* Topo da sidebar: logo/nome e controle de recolher */}
       <div
         className={cn(
-          "bg-glass collapsed:justify-center flex h-14 items-center border-b border-border px-4",
+          "bg-glass flex h-14 items-center border-b border-border",
+          // Recolhida, a linha tem 64px: o padding de 16px de cada lado deixava
+          // 32px úteis e o nome do produto não cabia — a linha ficava em branco.
+          collapsed ? "justify-center px-1" : "px-4",
         )}
       >
         {(logo || logoEscuro) && !collapsed ? (

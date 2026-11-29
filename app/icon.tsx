@@ -76,11 +76,10 @@ export default async function Icon() {
   const marca = await marcaDaSaida(null);
 
   if (marcaEhADoProduto({ name: marca.nome, logoUrl: marca.logoUrl })) {
-    // O símbolo "L" foi retirado do produto Lyvin (2026-11-04): só o nome
-    // identifica a marca, e um favicon não tem espaço para o nome. O ícone da
-    // aba fica transparente — nada desenhado, em vez de um desenho que não é a marca.
     return new ImageResponse(
-      <div style={{ width: "100%", height: "100%", display: "flex", background: "transparent" }} />,
+      <svg viewBox="0 0 100 100" width="64" height="64">
+        <path d="M25 10 46 29v35h37L67 82H25z" fill="#1677ff" />
+      </svg>,
       { ...size, headers: CACHE },
     );
   }
